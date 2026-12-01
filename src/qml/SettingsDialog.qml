@@ -212,6 +212,17 @@ Popup {
                         help: "Syncs frametimes to that of the original cabinet: smoother with FreeSync or G-Sync but introduces slight delay."
                         Toggle { checked: GameSettings.evenPacing; onToggled: GameSettings.evenPacing = checked }
                     }
+                    // Only Windows has a choice: Vulkan, or Direct3D 12 where Vulkan doesn't work.
+                    SettingRow {
+                        visible: Qt.platform.os === "windows"
+                        label: "Graphics API"
+                        help: "Which graphics API draws the game. Auto uses Vulkan, or Direct3D 12 where Vulkan doesn't work. If the one chosen can't be used, the other is."
+                        Choice {
+                            model: ["Auto", "Vulkan", "Direct3D 12"]
+                            currentIndex: GameSettings.graphicsApi
+                            onActivated: i => GameSettings.graphicsApi = i
+                        }
+                    }
                 }
 
                 // Sound

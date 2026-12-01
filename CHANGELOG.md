@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Settings > Video**: on Windows, **Graphics API** chooses the one the game tries first: Auto,
+  Vulkan or Direct3D 12 (for a PC whose Vulkan driver is installed but draws wrongly or crashes).
+  If the one chosen can't be used, the game uses the other. It needs OpenGP with the setting (after
+  1.0.6).
+- OpenGP (the `external/OpenGP` submodule) is updated to its latest `main`.
+
 ## 1.0.1 (2026-11-02)
 
 With OpenGP 1.0.1, the launcher can update OpenGP, itself included. Launcher 1.0.0 can't: from it,
