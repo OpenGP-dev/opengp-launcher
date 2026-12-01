@@ -112,6 +112,16 @@ void GameSettings::setInternalResolution(int v) {
 }
 void GameSettings::setVsync(bool v) { edit([&](app::Settings& s) { s.vsync = v; }); }
 void GameSettings::setEvenPacing(bool v) { edit([&](app::Settings& s) { s.even_pacing = v; }); }
+int GameSettings::graphicsApi() const {
+  // "metal" (macOS only) shows as Auto, which is what it means on Windows.
+  const int v = static_cast<int>(s_.graphics_api);
+  return v <= static_cast<int>(app::GraphicsApi::Direct3D12) ? v : 0;
+}
+void GameSettings::setGraphicsApi(int v) {
+  edit([&](app::Settings& s) {
+    s.graphics_api = static_cast<app::GraphicsApi>(std::clamp(v, 0, static_cast<int>(app::GraphicsApi::Direct3D12)));
+  });
+}
 void GameSettings::setVolume(int v) { edit([&](app::Settings& s) { s.volume = std::clamp(v, 0, 100); }); }
 void GameSettings::setFreePlay(bool v) { edit([&](app::Settings& s) { s.free_play = v; }); }
 void GameSettings::setPauseInMenu(bool v) { edit([&](app::Settings& s) { s.pause_in_menu = v; }); }
