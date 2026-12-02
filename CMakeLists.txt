@@ -39,6 +39,8 @@ set(LAUNCHER_DEV_HOME "${OPENGP_SOURCE_DIR}" CACHE PATH "The OpenGP folder a dev
 
 # The news feed (news.toml, see docs/news.md); empty for none.
 set(LAUNCHER_NEWS_URL "" CACHE STRING "The news feed the launcher shows (a news.toml URL)")
+# OpenGP's services (OpenGP-dev/opengp-services): the Rankings tab reads the Internet Ranking there.
+set(LAUNCHER_ONLINE_URL "https://api.opengp.officiallysp.net" CACHE STRING "OpenGP's online services")
 
 # The latest release on GitHub, for updates (in an installed package): the
 # launcher's, whose tag is its version and whose files are OpenGP's packages.

@@ -8,6 +8,7 @@ add_library(launcher_core STATIC
   core/library.cpp
   core/news.cpp
   core/prefs.cpp
+  core/rankings.cpp
   core/scancode_tables.cpp
   core/scancodes.cpp
   core/source_build.cpp
@@ -47,6 +48,7 @@ qt_add_qml_module(opengp_launcher
     qml/PlayTab.qml
     qml/NewsPanel.qml
     qml/SavesTab.qml
+    qml/RankingsTab.qml
     qml/SettingsDialog.qml
     qml/ControlsPage.qml
     qml/ConfirmDialog.qml
@@ -71,6 +73,7 @@ qt_add_qml_module(opengp_launcher
     qt/controls.cpp qt/controls.h
     qt/user_data_model.cpp qt/user_data_model.h
     qt/news.cpp qt/news.h
+    qt/rankings.cpp qt/rankings.h
     qt/updater.cpp qt/updater.h
     qt/art_maker.cpp qt/art_maker.h
 )
@@ -81,6 +84,7 @@ target_compile_definitions(opengp_launcher PRIVATE
   OPENGP_VERSION="${OPENGP_VERSION}"
   LAUNCHER_DEV_HOME="${LAUNCHER_DEV_HOME}"
   LAUNCHER_NEWS_URL="${LAUNCHER_NEWS_URL}"
+  LAUNCHER_ONLINE_URL="${LAUNCHER_ONLINE_URL}"
   LAUNCHER_RELEASES_URL="${LAUNCHER_RELEASES_URL}"
   # The CMake and Ninja this was built with, to build the games of a source tree.
   LAUNCHER_CMAKE="${CMAKE_COMMAND}"
