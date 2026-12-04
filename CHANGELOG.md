@@ -2,11 +2,8 @@
 
 ## Unreleased
 
-- **Rankings** (GP 2): a new tab on GP 2's page shows the Internet Ranking, the Time Attack times
-  OpenGP sends after each run with a Mario Card. Choose 100cc or 150cc and Normal or Reverse to see
-  each course's record, and pick a course for its board: rank, player, character, kart, time and
-  date. **Open on the website** shows the same board on OpenGP's site. The tab reads OpenGP's
-  services (`https://api.opengp.officiallysp.net`) only while it's open, and sends nothing else.
+- **Rankings** (GP 2): a new tab with the Internet Ranking's Time Attack times. Pick a class,
+  direction and course to see its board. **Website** opens the same board on OpenGP's site.
 - **Settings > Video**: on Windows, **Graphics API** chooses the one the game tries first: Auto,
   Vulkan or Direct3D 12 (for a PC whose Vulkan driver is installed but draws wrongly or crashes).
   If the one chosen can't be used, the game uses the other. It needs OpenGP with the setting (after

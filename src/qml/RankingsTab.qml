@@ -44,14 +44,14 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: Rankings.coursesState === Rankings.Failed
-                text: "The Internet Ranking can't be reached right now."
+                text: "Couldn't load the rankings."
                 color: Theme.dim
                 font.pixelSize: Theme.body
                 wrapMode: Text.WordWrap
             }
             PillButton {
                 visible: Rankings.coursesState === Rankings.Failed
-                text: "Try again"
+                text: "Retry"
                 onClicked: Rankings.refresh()
             }
 
@@ -146,7 +146,7 @@ Item {
                     spacing: 4
                     Text {
                         Layout.fillWidth: true
-                        text: Rankings.course < 0 ? "Internet Ranking" : Rankings.courseName
+                        text: Rankings.course < 0 ? "Rankings" : Rankings.courseName
                         color: Theme.chalk
                         font.pixelSize: Theme.heading
                         font.weight: Font.ExtraBold
@@ -166,7 +166,7 @@ Item {
                     onClicked: Rankings.refresh()
                 }
                 PillButton {
-                    text: "Open on the website"
+                    text: "Website"
                     onClicked: Launcher.openLink(Rankings.webPage())
                 }
             }
@@ -176,15 +176,12 @@ Item {
                 visible: text.length > 0
                 text: {
                     if (Rankings.course < 0)
-                        return Rankings.coursesState === Rankings.Loading ? "Loading the courses…" : ""
+                        return Rankings.coursesState === Rankings.Loading ? "Loading…" : ""
                     switch (Rankings.boardState) {
-                    case Rankings.Loading: return "Loading the times…"
-                    case Rankings.Failed: return "These times can't be loaded right now."
+                    case Rankings.Loading: return "Loading…"
+                    case Rankings.Failed: return "Couldn't load the times."
                     case Rankings.Ready:
-                        return Rankings.entries.length === 0
-                               ? "No times on this course yet. Sign in under Internet Ranking in the game's menu "
-                                 + "(Game tab) and play it in Time Attack with a Mario Card to set the first."
-                               : ""
+                        return Rankings.entries.length === 0 ? "No times yet." : ""
                     default: return ""
                     }
                 }
