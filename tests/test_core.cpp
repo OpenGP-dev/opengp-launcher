@@ -24,6 +24,7 @@
 #include "core/library.h"
 #include "core/news.h"
 #include "core/prefs.h"
+#include "core/rankings.h"
 #include "core/scancodes.h"
 #include "core/source_build.h"
 #include "core/update.h"
@@ -768,3 +769,32 @@ TEST_CASE("a folder the player can't read is passed over, and a folder they can'
   }
 }
 #endif
+
+TEST_CASE("rankings: GP 2's courses, characters and karts by the services' numbers") {
+  using namespace launcher::rankings;
+  CHECK(std::string(gp2_course(0)) == "Mario Highway");
+  CHECK(std::string(gp2_cup(0)) == "Mario Cup");
+  CHECK(std::string(gp2_course(9)) == "Castle Wall");  // Bowser Cup's second
+  CHECK(std::string(gp2_course(12)) == "Yoshi Park 1");
+  CHECK(std::string(gp2_course(15)) == "Waluigi Stadium");
+  CHECK(std::string(gp2_cup(15)) == "Waluigi Cup");
+  CHECK(std::string(gp2_course(16)).empty());
+  CHECK(std::string(gp2_course(-1)).empty());
+  CHECK(std::string(gp2_character(0)) == "Mario");
+  CHECK(std::string(gp2_character(12)) == "Mametchi");
+  CHECK(std::string(gp2_character(13)).empty());
+  CHECK(std::string(gp2_kart(2)) == "Enhanced");
+  CHECK(std::string(gp2_kart(3)).empty());
+  CHECK(std::string(gp2_engine(1)) == "100cc");
+  CHECK(std::string(gp2_engine(2)) == "150cc");
+  CHECK(std::string(gp2_engine(0)).empty());
+}
+
+TEST_CASE("rankings: times as the game shows them") {
+  using launcher::rankings::format_time;
+  CHECK(format_time(115494) == "1'55\"494");
+  CHECK(format_time(59743) == "0'59\"743");
+  CHECK(format_time(600000) == "10'00\"000");
+  CHECK(format_time(5) == "0'00\"005");
+  CHECK(format_time(-1) == "0'00\"000");
+}

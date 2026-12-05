@@ -10,7 +10,7 @@
 //   OpenGP --version
 //   OpenGP --smoke-test                 load the interface and quit (0 if it loaded without warnings)
 //   OpenGP --screenshot-ui FILE [--view VIEW]   save a picture of the window and quit
-//     VIEW: home, play, saves, dx, settings/<page>, news (on Home)
+//     VIEW: home, play, saves, rankings (GP 2), dx, settings/<page>, news (on Home)
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -35,6 +35,7 @@
 #include "qt/game_settings.h"
 #include "qt/launcher.h"
 #include "qt/news.h"
+#include "qt/rankings.h"
 #include "qt/updater.h"
 #include "qt/user_data_model.h"
 
@@ -126,7 +127,7 @@ int main(int argc, char** argv) {
                                     QStringLiteral("file"));
   const QCommandLineOption game_opt(QStringLiteral("game"), QStringLiteral("The game to show first (its ID)."),
                                     QStringLiteral("id"));
-  const QCommandLineOption view_opt(QStringLiteral("view"), QStringLiteral("What to show first (home, play, saves, news, dx, settings/<page>)."),
+  const QCommandLineOption view_opt(QStringLiteral("view"), QStringLiteral("What to show first (home, play, saves, rankings, news, dx, settings/<page>)."),
                                     QStringLiteral("view"));
   const QCommandLineOption play_opt(QStringLiteral("play"), QStringLiteral("Start the game at once (for shortcuts)."));
   args.addOptions({home_opt, user_opt, smoke_opt, shot_opt, game_opt, view_opt, play_opt});
@@ -182,6 +183,7 @@ int main(int argc, char** argv) {
   UserData user_data;
   Updater updater(nullptr);  // before News, which looks for updates with the news
   News news(nullptr);
+  Rankings rankings(nullptr);
 
   // --play: once the first look at the games is done.
   if (args.isSet(play_opt)) {

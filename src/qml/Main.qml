@@ -13,7 +13,7 @@ ApplicationWindow {
     property var game: ({})
     property bool home: true  // Home, else the chosen game's page
     property bool dx: false   // GP DX's page (not OpenGP's game) instead of either
-    property int tab: 0       // the game's page: 0 play, 1 saves & data
+    property int tab: 0       // the game's page: 0 play, 1 saves & data, 2 rankings (GP 2)
     property bool closeAfterBuild: false  // closed during an install or a build: once it has stopped
     // Room the update notice takes at the top right, which titles under it leave.
     readonly property real noticeSpace: updateNotice.visible ? updateNotice.width + 24 : 0
@@ -25,7 +25,12 @@ ApplicationWindow {
     color: Theme.asphalt
     font.family: Theme.family
 
-    function updateGame() { game = Launcher.games.get(Launcher.currentIndex) }
+    function updateGame() {
+        game = Launcher.games.get(Launcher.currentIndex)
+        if (tab === 2 && !hasRankings) tab = 0
+    }
+    // The Internet Ranking has GP 2's times only.
+    readonly property bool hasRankings: game.gameId === "GGPE02"
     function addImage() { imageDialog.open() }
     function openGame(index) {
         Launcher.currentIndex = index
@@ -62,9 +67,10 @@ ApplicationWindow {
     }
     Component.onCompleted: {
         updateGame()
-        if (startView === "play" || startView === "saves") home = false
+        if (startView === "play" || startView === "saves" || startView === "rankings") home = false
         if (startView === "dx") dx = true
         if (startView === "saves") tab = 1
+        else if (startView === "rankings" && hasRankings) tab = 2
         else if (startView.startsWith("settings")) settings.openPage(startView.split("/")[1] || "")
     }
 
@@ -103,7 +109,7 @@ ApplicationWindow {
             HeroPane {
                 anchors.fill: parent
                 game: window.dx ? ({}) : window.game
-                dim: window.home ? 0.55 : window.tab === 1 ? 0.7 : 0
+                dim: window.home ? 0.55 : window.tab >= 1 ? 0.7 : 0
             }
 
             HomeView {
@@ -155,7 +161,7 @@ ApplicationWindow {
                     RowLayout {
                         spacing: 28
                         Repeater {
-                            model: ["Play", "Saves & data"]
+                            model: window.hasRankings ? ["Play", "Saves & data", "Rankings"] : ["Play", "Saves & data"]
                             delegate: Item {
                                 id: tabItem
                                 required property int index
@@ -197,6 +203,7 @@ ApplicationWindow {
                         onAddImage: window.addImage()
                     }
                     SavesTab {}
+                    RankingsTab {}
                 }
 
                 PlayBar {

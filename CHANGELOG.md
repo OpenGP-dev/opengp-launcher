@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Rankings** (GP 2): a new tab with the Internet Ranking's Time Attack times. Pick a class,
+  direction and course to see its board. **Website** opens the same board on OpenGP's site.
 - **Settings > Video**: on Windows, **Graphics API** chooses the one the game tries first: Auto,
   Vulkan or Direct3D 12 (for a PC whose Vulkan driver is installed but draws wrongly or crashes).
   If the one chosen can't be used, the game uses the other. It needs OpenGP with the setting (after
