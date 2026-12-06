@@ -44,7 +44,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: Rankings.coursesState === Rankings.Failed
-                text: "Couldn't load the rankings."
+                text: "Couldn't load rankings."
                 color: Theme.dim
                 font.pixelSize: Theme.body
                 wrapMode: Text.WordWrap
