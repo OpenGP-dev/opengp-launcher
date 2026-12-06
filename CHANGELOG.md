@@ -1,13 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-06)
+
+With OpenGP 1.1.0: a **Rankings** tab for GP 2's Internet Ranking, and Settings that match the game's menu.
 
 - **Rankings** (GP 2): a new tab with the Internet Ranking's Time Attack times. Pick a class,
   direction and course to see its board. **Website** opens the same board on OpenGP's site.
 - **Settings > Video**: on Windows, **Graphics API** chooses the one the game tries first: Auto,
   Vulkan or Direct3D 12 (for a PC whose Vulkan driver is installed but draws wrongly or crashes).
-  If the one chosen can't be used, the game uses the other. It needs OpenGP with the setting (after
-  1.0.6).
+  If the one chosen can't be used, the game uses the other.
 - **Settings** match the game's menu: the same pages in the same order (Game, Video, Sound,
   Controls, Camera, Linked cabinets, then Launcher), the same headings and the same wording.
 - **Settings > Game**: **Ghost** (Time Attack), **Brake goes back**, and **Internet Ranking**:
@@ -15,7 +16,7 @@
 - **Settings > Controls**: **Restore defaults** asks first; **Controls file** opens its folder;
   OpenGP's own controls (the performance overlay) are under their own heading.
 - **Settings > Camera**: **Current camera device** says which camera the game will use.
-- OpenGP (the `external/OpenGP` submodule) is updated to its latest `main`.
+- OpenGP (the `external/OpenGP` submodule) is updated to 1.1.0.
 
 ## 1.0.1 (2026-11-02)
 
