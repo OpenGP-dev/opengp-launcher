@@ -37,7 +37,7 @@ Item {
                     Layout.fillWidth: true
                     title: "Mario Cards"
                     note: tab.locked ? "Close the game to change cards."
-                                     : "The card shown here is the card the game reads"
+                                     : "Currently selected card that gets read by the game."
 
                     Repeater {
                         model: UserData.cards

@@ -8,6 +8,13 @@
   Vulkan or Direct3D 12 (for a PC whose Vulkan driver is installed but draws wrongly or crashes).
   If the one chosen can't be used, the game uses the other. It needs OpenGP with the setting (after
   1.0.6).
+- **Settings** match the game's menu: the same pages in the same order (Game, Video, Sound,
+  Controls, Camera, Linked cabinets, then Launcher), the same headings and the same wording.
+- **Settings > Game**: **Ghost** (Time Attack), **Brake goes back**, and **Internet Ranking**:
+  sign in with Discord and choose whether to send your Time Attack times.
+- **Settings > Controls**: **Restore defaults** asks first; **Controls file** opens its folder;
+  OpenGP's own controls (the performance overlay) are under their own heading.
+- **Settings > Camera**: **Current camera device** says which camera the game will use.
 - OpenGP (the `external/OpenGP` submodule) is updated to its latest `main`.
 
 ## 1.0.1 (2026-11-02)

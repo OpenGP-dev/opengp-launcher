@@ -43,6 +43,9 @@ class GameSettings : public QObject {
   Q_PROPERTY(bool freePlay READ freePlay WRITE setFreePlay NOTIFY changed)
   Q_PROPERTY(bool pauseInMenu READ pauseInMenu WRITE setPauseInMenu NOTIFY changed)
   Q_PROPERTY(bool pauseInBackground READ pauseInBackground WRITE setPauseInBackground NOTIFY changed)
+  Q_PROPERTY(bool brakeGoesBack READ brakeGoesBack WRITE setBrakeGoesBack NOTIFY changed)
+  // The ghost in a 150cc Time Attack: 0 Namco's staff ghost, 1 the player's best, 2 none.
+  Q_PROPERTY(int ghost READ ghost WRITE setGhost NOTIFY changed)
   Q_PROPERTY(QString card READ card WRITE setCard NOTIFY changed)
   // [camera]
   Q_PROPERTY(int camera READ camera WRITE setCamera NOTIFY changed)  // 0 off, 1 webcam, 2 test pattern
@@ -53,6 +56,8 @@ class GameSettings : public QObject {
   Q_PROPERTY(int cabinet READ cabinet WRITE setCabinet NOTIFY changed)
   Q_PROPERTY(bool lan READ lan WRITE setLan NOTIFY changed)
   Q_PROPERTY(int linkPort READ linkPort WRITE setLinkPort NOTIFY changed)
+  // [online]
+  Q_PROPERTY(bool sendTimes READ sendTimes WRITE setSendTimes NOTIFY changed)
 
  public:
   explicit GameSettings(QString path, QObject* parent = nullptr);
@@ -78,6 +83,8 @@ class GameSettings : public QObject {
   bool freePlay() const { return s_.free_play; }
   bool pauseInMenu() const { return s_.pause_in_menu; }
   bool pauseInBackground() const { return s_.pause_in_background; }
+  bool brakeGoesBack() const { return s_.brake_goes_back; }
+  int ghost() const;
   QString card() const { return QString::fromStdString(s_.card); }
   int camera() const { return static_cast<int>(s_.camera); }
   QString webcam() const { return QString::fromStdString(s_.webcam); }
@@ -85,6 +92,9 @@ class GameSettings : public QObject {
   int cabinet() const { return s_.cabinet; }
   bool lan() const { return s_.lan; }
   int linkPort() const { return s_.link_port; }
+  bool sendTimes() const { return s_.send_times; }
+  // The online services' address, as the games use it ("" turns them off).
+  const std::string& onlineServer() const { return s_.online_server; }
 
   void setFullscreen(bool v);
   void setWindowWidth(int v);
@@ -98,6 +108,8 @@ class GameSettings : public QObject {
   void setFreePlay(bool v);
   void setPauseInMenu(bool v);
   void setPauseInBackground(bool v);
+  void setBrakeGoesBack(bool v);
+  void setGhost(int v);
   void setCard(const QString& v);
   void setCamera(int v);
   void setWebcam(const QString& v);
@@ -105,6 +117,7 @@ class GameSettings : public QObject {
   void setCabinet(int v);
   void setLan(bool v);
   void setLinkPort(int v);
+  void setSendTimes(bool v);
 
   // Reads the file again.
   Q_INVOKABLE void reload();

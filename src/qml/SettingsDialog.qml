@@ -7,7 +7,7 @@ import QtQuick.Layouts
 // The games' settings (shared by both games) and the launcher's own.
 Popup {
     id: dialog
-    readonly property var pages: ["Video", "Sound", "Game", "Camera", "Linked cabinets", "Controls", "Launcher"]
+    readonly property var pages: ["Game", "Video", "Sound", "Controls", "Camera", "Linked cabinets", "Launcher"]
     property int page: 0
     readonly property bool locked: GameSettings.locked
 
@@ -149,12 +149,12 @@ Popup {
                         text: dialog.locked
                               ? "A game is running. Change its settings in its own menu (Esc) until you close it."
                               : GameSettings.error.length > 0
-                                ? "The settings file can't be read, so the games are using their defaults: " + GameSettings.error
+                                ? "Settings cannot be read: " + GameSettings.error
                                 : GameSettings.warning
                     }
                     PillButton {
                         visible: !dialog.locked && GameSettings.error.length > 0
-                        text: "Reset to defaults"
+                        text: "Reset to default"
                         onClicked: GameSettings.resetToDefaults()
                     }
                 }
@@ -166,6 +166,73 @@ Popup {
                 Layout.topMargin: 8
                 currentIndex: dialog.page
 
+                // Game (the Mario Card is under Saves & data)
+                Page {
+                    enabled: !dialog.locked
+                    Heading { text: "Time Attack"; first: true }
+                    SettingRow {
+                        label: "Ghost"
+                        help: ["Namco's ghost (150cc only).", "Your fastest time.", "No ghost."][GameSettings.ghost]
+                        Choice {
+                            model: ["Staff ghost", "Your best", "Off"]
+                            currentIndex: GameSettings.ghost
+                            onActivated: i => GameSettings.ghost = i
+                        }
+                    }
+                    Heading { text: "Internet Ranking"; visible: Online.available }
+                    SettingRow {
+                        visible: Online.available
+                        label: "Discord"
+                        help: Online.state === 0 ? "Sign in to send your Time Attack times. Needs a Mario Card."
+                            : Online.state === 1 ? "Finish in your browser."
+                            : "Signed in as " + Online.name + "."
+                        PillButton {
+                            text: Online.state === 0 ? "Sign in" : Online.state === 1 ? "Cancel" : "Sign out"
+                            kind: Online.state === 0 ? "primary" : "quiet"
+                            onClicked: {
+                                if (Online.state === 0) Online.signIn()
+                                else if (Online.state === 1) Online.cancelSignIn()
+                                else Online.signOut()
+                            }
+                        }
+                    }
+                    SettingRow {
+                        visible: Online.available && Online.state === 2
+                        label: "Send Time Attack times"
+                        help: "Automatically send Time Attack runs to the server."
+                        Toggle { checked: GameSettings.sendTimes; onToggled: GameSettings.sendTimes = checked }
+                    }
+                    Heading { text: "Pause" }
+                    SettingRow {
+                        label: "Pause while the menu is open"
+                        help: "Pause the game while the in-game menu is open (no effect in VS races)."
+                        Toggle { checked: GameSettings.pauseInMenu; onToggled: GameSettings.pauseInMenu = checked }
+                    }
+                    SettingRow {
+                        label: "Pause when unfocused"
+                        help: "Pause the game when it's in the background (no effect in VS races)."
+                        Toggle { checked: GameSettings.pauseInBackground; onToggled: GameSettings.pauseInBackground = checked }
+                    }
+                    Heading { text: "QoL" }
+                    SettingRow {
+                        label: "Brake goes back"
+                        help: "Press the brake to go back a screen, to choose another class, character or course (no effect in VS races)."
+                        Toggle { checked: GameSettings.brakeGoesBack; onToggled: GameSettings.brakeGoesBack = checked }
+                    }
+                    Heading { text: "Discord" }
+                    SettingRow {
+                        label: "Discord Rich Presence"
+                        help: "Show what you are playing in Discord."
+                        Toggle { checked: GameSettings.richPresence; onToggled: GameSettings.richPresence = checked }
+                    }
+                    Heading { text: "Arcade" }
+                    SettingRow {
+                        label: "Free play"
+                        help: "Enables Free Play mode."
+                        Toggle { checked: GameSettings.freePlay; onToggled: GameSettings.freePlay = checked }
+                    }
+                }
+
                 // Video
                 Page {
                     enabled: !dialog.locked
@@ -176,7 +243,7 @@ Popup {
                     }
                     SettingRow {
                         label: "Window size"
-                        help: "Set the default size of the game window. This has no effect when running fullscreen"
+                        help: "Set the default size of the game window. This has no effect in full screen."
                         Row {
                             spacing: 8
                             NumberBox { from: 320; to: 16384; number: GameSettings.windowWidth; onEdited: n => GameSettings.windowWidth = n }
@@ -185,8 +252,8 @@ Popup {
                         }
                     }
                     SettingRow {
-                        label: "Aspect Ratio"
-                        help: "Set the aspect ratio of the game"
+                        label: "Aspect ratio"
+                        help: "Set the aspect ratio of the game."
                         Choice {
                             model: ["Auto", "4:3 (Original)", "16:9 (Widescreen)", "16:10", "21:9 (Ultrawide)"]
                             currentIndex: GameSettings.aspect
@@ -204,19 +271,19 @@ Popup {
                     }
                     SettingRow {
                         label: "VSync"
-                        help: "Lock framerate to your monitor. May cause input delay and screen tearing"
+                        help: "Lock the frame rate to your monitor. Stops screen tearing, but may add input delay."
                         Toggle { checked: GameSettings.vsync; onToggled: GameSettings.vsync = checked }
                     }
                     SettingRow {
-                        label: "Frame Pacing (Experimental)"
-                        help: "Syncs frametimes to that of the original cabinet: smoother with FreeSync or G-Sync but introduces slight delay."
+                        label: "Frame pacing (experimental)"
+                        help: "Syncs frame times to those of the original cabinet: smoother with FreeSync or G-Sync, but introduces a slight delay."
                         Toggle { checked: GameSettings.evenPacing; onToggled: GameSettings.evenPacing = checked }
                     }
                     // Only Windows has a choice: Vulkan, or Direct3D 12 where Vulkan doesn't work.
                     SettingRow {
                         visible: Qt.platform.os === "windows"
                         label: "Graphics API"
-                        help: "Which graphics API draws the game. Auto uses Vulkan, or Direct3D 12 where Vulkan doesn't work. If the one chosen can't be used, the other is."
+                        help: "Which graphics API draws the game. Auto uses Vulkan, or Direct3D 12 where Vulkan isn't available."
                         Choice {
                             model: ["Auto", "Vulkan", "Direct3D 12"]
                             currentIndex: GameSettings.graphicsApi
@@ -239,41 +306,22 @@ Popup {
                     }
                 }
 
-                // Game
-                Page {
-                    enabled: !dialog.locked
-                    SettingRow {
-                        label: "Free play"
-                        help: "Enables Free Play mode"
-                        Toggle { checked: GameSettings.freePlay; onToggled: GameSettings.freePlay = checked }
-                    }
-                    SettingRow {
-                        label: "Pause while the menu is open"
-                        help: "Pause the game while the ingame menu is open (No effect in VS Races)"
-                        Toggle { checked: GameSettings.pauseInMenu; onToggled: GameSettings.pauseInMenu = checked }
-                    }
-                    SettingRow {
-                        label: "Pause when unfocused"
-                        help: "Puase the game when in the background (No effect in VS Races)"
-                        Toggle { checked: GameSettings.pauseInBackground; onToggled: GameSettings.pauseInBackground = checked }
-                    }
-                    SettingRow {
-                        label: "Discord Rich Presence"
-                        help: "Show what you are playing in Discord"
-                        Toggle { checked: GameSettings.richPresence; onToggled: GameSettings.richPresence = checked }
-                    }
-                }
+                // Controls
+                ControlsPage {}
 
                 // Camera
                 Page {
                     enabled: !dialog.locked
                     SettingRow {
                         label: "Camera"
-                        help: "Enable or Disable the camera"
+                        help: "Enable or disable the camera."
                         Choice {
                             model: ["Disabled", "Enabled", "Colour bars (test)"]
                             currentIndex: GameSettings.camera
-                            onActivated: i => GameSettings.camera = i
+                            onActivated: i => {
+                                GameSettings.camera = i
+                                if (i === 1) webcamChoice.cams = GameSettings.webcams()
+                            }
                         }
                     }
                     SettingRow {
@@ -289,10 +337,17 @@ Popup {
                             Connections {
                                 target: dialog
                                 function onPageChanged() {
-                                    if (dialog.page === 3 && GameSettings.camera === 1) webcamChoice.cams = GameSettings.webcams()
+                                    if (dialog.pages[dialog.page] === "Camera" && GameSettings.camera === 1) webcamChoice.cams = GameSettings.webcams()
                                 }
                             }
                         }
+                    }
+                    SettingRow {
+                        label: "Current camera device"
+                        help: GameSettings.camera === 0 ? "off"
+                            : GameSettings.camera === 2 ? "test pattern"
+                            : webcamChoice.cams.length === 0 ? "off"
+                            : "webcam, " + (webcamChoice.cams.indexOf(GameSettings.webcam) >= 0 ? GameSettings.webcam : webcamChoice.cams[0])
                     }
                 }
 
@@ -303,6 +358,7 @@ Popup {
                           + "Give each its own number. These apply when the game starts."
                     SettingRow {
                         label: "Cabinet number"
+                        help: "Give each OpenGP its own number, 1 to 4."
                         Choice {
                             model: ["Use Machine Value (test menu)", "1", "2", "3", "4"]
                             currentIndex: GameSettings.cabinet
@@ -320,9 +376,6 @@ Popup {
                         NumberBox { from: 1024; to: 65495; number: GameSettings.linkPort; onEdited: n => GameSettings.linkPort = n }
                     }
                 }
-
-                // Controls
-                ControlsPage {}
 
                 // Launcher
                 Page {
@@ -356,6 +409,16 @@ Popup {
                 }
             }
         }
+    }
+
+    // A heading over a group of settings, as in the games' menu.
+    component Heading: Text {
+        property bool first: false
+        Layout.topMargin: first ? 4 : 14
+        color: Theme.chalk
+        font.family: Theme.family
+        font.pixelSize: Theme.title
+        font.weight: Font.ExtraBold
     }
 
     // A page of settings that scrolls.

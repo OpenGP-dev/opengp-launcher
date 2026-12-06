@@ -98,6 +98,8 @@ QVariantList Controls::rows() const {
                         {QStringLiteral("name"), QString::fromLatin1(input::HostInput::control_name(c))},
                         {QStringLiteral("label"), QString::fromLatin1(input::HostInput::control_label(c))},
                         {QStringLiteral("axis"), input::HostInput::control_is_axis(c)},
+                        // OpenGP's own controls start here, under their own heading.
+                        {QStringLiteral("firstProfiler"), c == input::HostInput::kProfilerFirst},
                         {QStringLiteral("bindings"), bindings}};
   }
   return rows;
