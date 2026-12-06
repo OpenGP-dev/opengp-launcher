@@ -26,7 +26,7 @@ class Controls : public QObject {
   QML_ELEMENT
   QML_SINGLETON
   Q_PROPERTY(int device READ device WRITE setDevice NOTIFY changed)  // 0 keyboard, 1 gamepad, 2 other controller
-  Q_PROPERTY(QVariantList rows READ rows NOTIFY changed)             // [{name, label, axis, bindings: [..]}]
+  Q_PROPERTY(QVariantList rows READ rows NOTIFY changed)             // [{name, label, axis, firstProfiler, bindings: [..]}]
   Q_PROPERTY(int capturing READ capturing NOTIFY changed)            // the control being bound, or -1
   Q_PROPERTY(double forceFeedback READ forceFeedback WRITE setForceFeedback NOTIFY changed)
   Q_PROPERTY(double steerSpeed READ steerSpeed WRITE setSteerSpeed NOTIFY changed)

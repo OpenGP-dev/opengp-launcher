@@ -74,11 +74,12 @@ qt_add_qml_module(opengp_launcher
     qt/user_data_model.cpp qt/user_data_model.h
     qt/news.cpp qt/news.h
     qt/rankings.cpp qt/rankings.h
+    qt/online.cpp qt/online.h
     qt/updater.cpp qt/updater.h
     qt/art_maker.cpp qt/art_maker.h
 )
 target_include_directories(opengp_launcher PRIVATE . qt)
-target_link_libraries(opengp_launcher PRIVATE launcher_core Qt6::Quick Qt6::QuickControls2 Qt6::Network)
+target_link_libraries(opengp_launcher PRIVATE launcher_core opengp_online Qt6::Quick Qt6::QuickControls2 Qt6::Network)
 target_compile_definitions(opengp_launcher PRIVATE
   LAUNCHER_VERSION="${PROJECT_VERSION}"
   OPENGP_VERSION="${OPENGP_VERSION}"

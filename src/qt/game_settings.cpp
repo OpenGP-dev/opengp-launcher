@@ -16,6 +16,7 @@ namespace launcher {
 namespace {
 constexpr app::AspectRatio kAspects[] = {app::AspectRatio::Auto, app::AspectRatio::Original, app::AspectRatio::Wide16x9,
                                          app::AspectRatio::Wide16x10, app::AspectRatio::Wide21x9};
+constexpr app::GhostChoice kGhosts[] = {app::GhostChoice::Staff, app::GhostChoice::Best, app::GhostChoice::Off};
 }
 
 GameSettings::GameSettings(QString path, QObject* parent) : QObject(parent), path_(std::move(path)) {
@@ -62,7 +63,7 @@ void GameSettings::resetToDefaults() {
     std::error_code ec;
     const std::string path = path_.toStdString();
     std::filesystem::rename(os::utf8_path(path), os::utf8_path(path + ".bad"), ec);
-    if (!ec) kept = QStringLiteral("The old file was kept as settings.toml.bad.");
+    if (!ec) kept = QStringLiteral("The old file was renamed to settings.toml.bad.");
   }
   s_ = app::Settings{};
   std::string error;
@@ -126,6 +127,14 @@ void GameSettings::setVolume(int v) { edit([&](app::Settings& s) { s.volume = st
 void GameSettings::setFreePlay(bool v) { edit([&](app::Settings& s) { s.free_play = v; }); }
 void GameSettings::setPauseInMenu(bool v) { edit([&](app::Settings& s) { s.pause_in_menu = v; }); }
 void GameSettings::setPauseInBackground(bool v) { edit([&](app::Settings& s) { s.pause_in_background = v; }); }
+void GameSettings::setBrakeGoesBack(bool v) { edit([&](app::Settings& s) { s.brake_goes_back = v; }); }
+int GameSettings::ghost() const {
+  const auto it = std::find(std::begin(kGhosts), std::end(kGhosts), s_.ghost);
+  return it != std::end(kGhosts) ? static_cast<int>(it - std::begin(kGhosts)) : 0;
+}
+void GameSettings::setGhost(int v) {
+  edit([&](app::Settings& s) { s.ghost = kGhosts[std::clamp(v, 0, static_cast<int>(std::size(kGhosts)) - 1)]; });
+}
 void GameSettings::setCard(const QString& v) { edit([&](app::Settings& s) { s.card = v.toStdString(); }); }
 void GameSettings::setCamera(int v) {
   edit([&](app::Settings& s) { s.camera = static_cast<app::CameraSource>(std::clamp(v, 0, 2)); });
@@ -135,5 +144,6 @@ void GameSettings::setRichPresence(bool v) { edit([&](app::Settings& s) { s.rich
 void GameSettings::setCabinet(int v) { edit([&](app::Settings& s) { s.cabinet = std::clamp(v, 0, 4); }); }
 void GameSettings::setLan(bool v) { edit([&](app::Settings& s) { s.lan = v; }); }
 void GameSettings::setLinkPort(int v) { edit([&](app::Settings& s) { s.link_port = std::clamp(v, 1024, 65535 - 40); }); }
+void GameSettings::setSendTimes(bool v) { edit([&](app::Settings& s) { s.send_times = v; }); }
 
 }  // namespace launcher

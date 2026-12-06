@@ -35,6 +35,7 @@
 #include "qt/game_settings.h"
 #include "qt/launcher.h"
 #include "qt/news.h"
+#include "qt/online.h"
 #include "qt/rankings.h"
 #include "qt/updater.h"
 #include "qt/user_data_model.h"
@@ -173,10 +174,12 @@ int main(int argc, char** argv) {
   const QString prefs_path = user_file("launcher.toml");
   const QString settings_path = user_file("settings.toml");
   const QString controls_path = user_file("controls.toml");
+  const QString online_path = user_file("online.toml");
   Launcher launcher(std::move(home), home_error, prefs_path);
   launcher.setHomeErrorTitle(home_error_title);
   GameSettings settings(settings_path);
   Controls controls(controls_path);
+  Online online(online_path);  // after the settings: the server's address is there
   if (args.isSet(game_opt))
     for (int i = 0; i < launcher.games()->rowCount(); ++i)
       if (launcher.games()->at(i).id == args.value(game_opt)) launcher.setCurrentIndex(i);
@@ -203,10 +206,12 @@ int main(int argc, char** argv) {
   QObject::connect(&launcher, &Launcher::gameStarting, [&] {
     controls.suspend();
     settings.set_locked(true);
+    online.suspend();
   });
   QObject::connect(&launcher, &Launcher::gameEnded, [&] {
     controls.resume();
     settings.set_locked(false);
+    online.resume();
     user_data.refresh();
   });
   QObject::connect(&launcher, &Launcher::quitRequested, &app, &QCoreApplication::quit, Qt::QueuedConnection);
