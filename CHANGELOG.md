@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- OpenGP (the `external/OpenGP` submodule) is updated to its next release's work so far.
+
 ## 1.1.0 (2026-12-06)
 
 With OpenGP 1.1.0: a **Rankings** tab for GP 2's Internet Ranking, and Settings that match the game's menu.
