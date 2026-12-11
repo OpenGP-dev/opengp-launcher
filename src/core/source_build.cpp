@@ -29,9 +29,7 @@ bool extract_dol(const Home& home, const Game& game, const std::string& image, s
   std::vector<gekko::u8> dol;
   if (!img.read_dol(&dol)) return fail(image + ": cannot read its main.dol");
   const std::string sha1 = disc::to_hex(disc::sha1(dol.data(), dol.size()));
-  if (sha1 != game.info.dol_sha1)
-    return fail(image + ": its main.dol (SHA-1 " + sha1 + ") is not the supported release of " + game.info.title +
-                " (SHA-1 " + game.info.dol_sha1 + ")");
+  if (sha1 != game.info.dol_sha1) return fail(image + ": " + installer::other_release(home.pkg, img.game_id(), dol));
   const fs::path out = home.dir / "orig" / game.info.id / "sys" / "main.dol";
   std::error_code ec;
   fs::create_directories(out.parent_path(), ec);

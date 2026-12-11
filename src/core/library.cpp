@@ -4,9 +4,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 
 #include "app/paths.h"
 #include "disc/disc.h"
+#include "disc/sha1.h"
 #include "os/atomic_file.h"
 
 namespace launcher {
@@ -97,32 +99,39 @@ std::vector<GameStatus> check_games(const Home& home, std::vector<std::string>* 
 }
 
 bool add_image(const Home& home, const std::string& image, std::string* game_id, std::string* error) {
-  auto fail = [&](const std::string& msg) {
-    if (error) *error = msg;
+  // The installer's reasons, as sentences.
+  auto fail = [&](std::string why) {
+    const std::string skipped = "; skipped";
+    if (why.size() > skipped.size() && why.compare(why.size() - skipped.size(), skipped.size(), skipped) == 0)
+      why.resize(why.size() - skipped.size());
+    if (!why.empty()) why[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(why[0])));
+    if (error) *error = why + ".";
     return false;
   };
   // A compressed image, a missing file, or not a disc at all: say which (and
   // how to convert a compressed one).
   disc::Image img;
   std::string err;
-  if (!img.open(image, &err)) {
-    std::string why = installer::why_not_supported(home.pkg, image);
-    const std::string skipped = "; skipped";
-    if (why.size() > skipped.size() && why.compare(why.size() - skipped.size(), skipped.size(), skipped) == 0)
-      why.resize(why.size() - skipped.size());
-    if (!why.empty()) why[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(why[0])));
-    return fail(why + ".");
-  }
-  const std::string sha1 = disc::dol_sha1(img);
+  if (!img.open(image, &err)) return fail(installer::why_not_supported(home.pkg, image));
+  std::vector<std::uint8_t> dol;
+  if (!img.read_dol(&dol)) dol.clear();
+  const std::string sha1 = dol.empty() ? std::string() : disc::to_hex(disc::sha1(dol.data(), dol.size()));
+  // The game it is, by its ID, its main.dol, or the release its main.dol names
+  // (some dumps have a placeholder ID, RELSAB).
+  const installer::Release release = installer::identify_release(home.pkg, dol);
   const Game* game = nullptr;
   for (const Game& g : home.games)
-    if (g.info.id == img.game_id() || (!sha1.empty() && g.info.dol_sha1 == sha1)) game = &g;
-  if (!game) return fail("This is " + img.game_id() + ", not a game OpenGP supports (Mario Kart Arcade GP 1 or GP 2).");
-  if (game_id) *game_id = game->info.id;
-  if (sha1 != game->info.dol_sha1)
-    return fail("This is " + game->info.title + ", but not a release OpenGP supports: its main.dol has the SHA-1 " +
-                sha1 + ", and OpenGP needs " + game->info.dol_sha1 + ".");
-  if (!app::remember_image(home.user_dir, game->info.id, image, &err)) return fail(err);
+    if (g.info.id == img.game_id() || (!sha1.empty() && g.info.dol_sha1 == sha1) ||
+        (release.game && release.game->id == g.info.id))
+      game = &g;
+  if (game && game_id) *game_id = game->info.id;
+  // Another game, or another release of one: which, and the SHA-1s to compare.
+  if (!game || sha1 != game->info.dol_sha1)
+    return fail((game ? "This is " : "") + installer::other_release(home.pkg, img.game_id(), dol));
+  if (!app::remember_image(home.user_dir, game->info.id, image, &err)) {
+    if (error) *error = err;
+    return false;
+  }
   return true;
 }
 

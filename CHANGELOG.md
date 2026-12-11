@@ -7,6 +7,9 @@
   wheels turn about 270°), as in the game's menu.
 - **Disc images**: CHDs (`chdman createdvd`) can be added, are found in the ISO folder, and are
   checked against the known good dumps as the disc they hold.
+- **Disc images**: an image of another release of a game says which release it is, when it was
+  built and its main.dol's SHA-1, as OpenGP's installer does; dumps whose header has a placeholder
+  ID (RELSAB) are known by their executable.
 - OpenGP (the `external/OpenGP` submodule) is updated to its next release's work so far.
 
 ## 1.1.0 (2026-12-06)

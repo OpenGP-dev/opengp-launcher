@@ -6,9 +6,6 @@
 #include <cerrno>
 #include <fstream>
 
-#define TOML_EXCEPTIONS 0
-#include <toml.hpp>
-
 #include "core/source_build.h"
 
 namespace launcher {
@@ -27,26 +24,13 @@ std::string short_title(const std::string& id, const std::string& title) {
   return title;
 }
 
-// A source tree's games: games/<game>/game.toml, as the package has them.
+// A source tree's games: games/<game>/game.toml, read as the package reads them.
 bool read_source_games(const fs::path& dir, installer::Package* pkg, std::string* error) {
   std::error_code ec;
   for (const auto& entry : fs::directory_iterator(dir / "games", ec)) {
-    const fs::path file = entry.path() / "game.toml";
-    if (!fs::is_regular_file(file, ec)) continue;
-    std::ifstream f(file, std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    toml::parse_result parsed = toml::parse(text);
-    if (!parsed) {
-      if (error) *error = utf8(file) + ": " + std::string(parsed.error().description());
-      return false;
-    }
-    const toml::table& t = parsed.table();
+    if (!fs::is_regular_file(entry.path() / "game.toml", ec)) continue;
     installer::GameInfo g;
-    g.dir = entry.path();
-    g.id = t["id"].value_or(std::string());
-    g.title = t["title"].value_or(std::string());
-    g.dol_sha1 = t["dol_sha1"].value_or(std::string());
-    g.executable = t["executable"].value_or(std::string());
+    if (!installer::read_game(entry.path(), &g, error)) return false;
     if (!g.id.empty() && !g.executable.empty()) pkg->games.push_back(std::move(g));
   }
   if (pkg->games.empty()) {

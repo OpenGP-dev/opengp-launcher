@@ -538,7 +538,8 @@ TEST_CASE("a source tree's game is built with CMake from the player's image") {
 
   // Only the supported release.
   CHECK_FALSE(extract_dol(home, game, (dir.path / "game.iso").string(), &error));
-  CHECK(error.find("not the supported release") != std::string::npos);
+  CHECK(error.find("Mario Kart Arcade GP 2, but not the release OpenGP supports: its main.dol's SHA-1 is ") !=
+        std::string::npos);
   game.info.dol_sha1 = disc::to_hex(disc::sha1(dol.data(), dol.size()));
   REQUIRE_MESSAGE(extract_dol(home, game, (dir.path / "game.iso").string(), &error), error);
   CHECK(read(src / "orig" / "GGPE02" / "sys" / "main.dol") == dol);
@@ -642,13 +643,42 @@ TEST_CASE("a disc image of another release says which game it is, and is not rec
   // The launcher keeps the reason on that game's page.
   CHECK_FALSE(add_image(home, utf8(dir.path / "game.iso"), &id, &error));
   CHECK(id == "GGPE02");
-  CHECK(error.find("not a release OpenGP supports") != std::string::npos);
+  CHECK(error.find("This is Mario Kart Arcade GP 2, but not the release OpenGP supports") == 0);
   CHECK(app::remembered_image(home.user_dir, "GGPE02").empty());
 
   // Not a disc image at all: no game to say.
   id.clear();
   CHECK_FALSE(add_image(home, utf8(dir.path / "junk.iso"), &id, &error));
   CHECK(id.empty());
+}
+
+TEST_CASE("a dump with a placeholder ID is known by the release its main.dol names") {
+  TempDir dir("opengp_launcher_release");
+  const fs::path src = dir.path / "src";
+  write(src / "games" / "mkgp2" / "game.toml",
+        std::string(kGameToml) +
+            "release_tag = \"MK2100-4-NA-\"\nrelease = \"MK2100-4-NA-MPR0-A36\"\nbuilt = \"2007-02-06\"\n");
+  // RELSAB, around a main.dol whose one section is the release's text.
+  using namespace std::string_literals;
+  const std::string text = "MK2100-4-NA-MPRO-B00\0BUILD Aug 20 2007 : 10:12:13\0"s;
+  std::string image(0x2200, '\0');
+  image.replace(0, 6, "RELSAB");
+  image.replace(0x1C, 4, "\xC2\x33\x9F\x3D");
+  image.replace(0x420, 4, "\0\0\x20\0"s);      // main.dol at 0x2000
+  image.replace(0x2000, 4, "\0\0\x01\0"s);     // its text 0 at 0x100 in it,
+  image.replace(0x2090, 4, "\0\0\x01\0"s);     // 0x100 bytes
+  image.replace(0x2100, text.size(), text);
+  write(dir.path / "relsab.iso", image);
+  Home home;
+  std::string error, id;
+  REQUIRE_MESSAGE(open_home(src, {}, &home, &error), error);
+  REQUIRE(home.games[0].info.release == "MK2100-4-NA-MPR0-A36");
+
+  CHECK_FALSE(add_image(home, utf8(dir.path / "relsab.iso"), &id, &error));
+  CHECK(id == "GGPE02");
+  CHECK(error.find("This is Mario Kart Arcade GP 2 release MK2100-4-NA-MPRO-B00 (built 2007-08-20), not the release "
+                   "OpenGP supports (MK2100-4-NA-MPR0-A36, built 2007-02-06): its main.dol's SHA-1 is ") == 0);
+  CHECK(error.find(", not abc.") != std::string::npos);
 }
 
 TEST_CASE("a CHD is found, added and checked as the disc it holds") {
