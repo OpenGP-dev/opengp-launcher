@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Settings > Controls**: for wheels and other controllers, **Wheel rotation** (how far your wheel
+  turns, as its driver sets it) and **Steering range** (how far you turn it for full lock; arcade
+  wheels turn about 270°), as in the game's menu.
 - OpenGP (the `external/OpenGP` submodule) is updated to its next release's work so far.
 
 ## 1.1.0 (2026-12-06)

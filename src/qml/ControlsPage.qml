@@ -236,6 +236,32 @@ ScrollView {
                 onMoved: v => Controls.deadzone = v
             }
         }
+        // As the game's menu has them: the sliders reach past their usual ends
+        // to show a value set in controls.toml (a direct-drive wheel's 1440°).
+        SettingRow {
+            label: "Wheel rotation"
+            help: "How far your wheel turns from lock to lock, as its driver sets it. Most turn 900°."
+            visible: Controls.device === 2
+            enabled: page.editable
+            ValueSlider {
+                from: Math.min(180, Controls.wheelRotation); to: Math.max(1080, Controls.wheelRotation); stepSize: 10
+                value: Controls.wheelRotation
+                format: v => Math.round(v) + "°"
+                onMoved: v => Controls.wheelRotation = v
+            }
+        }
+        SettingRow {
+            label: "Steering range"
+            help: "How far you turn your wheel for full lock. Arcade wheels turn about 270°."
+            visible: Controls.device === 2
+            enabled: page.editable
+            ValueSlider {
+                from: 90; to: Controls.wheelRotation; stepSize: 10
+                value: Controls.wheelRange
+                format: v => Math.round(v) + "°"
+                onMoved: v => Controls.wheelRange = v
+            }
+        }
         SettingRow {
             label: "Force feedback"
             help: "Adjusts rumble intensity."
