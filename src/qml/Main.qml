@@ -272,7 +272,7 @@ ApplicationWindow {
         id: imageDialog
         title: "Add a disc image"
         // Compressed images too, so that choosing one says how to convert it.
-        nameFilters: ["Disc images (*.iso *.gcm *.rvz *.gcz *.wia *.ciso)", "All files (*)"]
+        nameFilters: ["Disc images (*.iso *.gcm *.chd *.rvz *.gcz *.wia *.ciso)", "All files (*)"]
         onAccepted: Launcher.addImage(selectedFile)
     }
 }

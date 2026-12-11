@@ -31,6 +31,7 @@
 #include "core/user_data.h"
 #include "app/paths.h"
 #include "disc/sha1.h"
+#include "test_chd.h"
 
 using namespace launcher;
 
@@ -583,7 +584,9 @@ TEST_CASE("disc images are checked against the known good dumps") {
   const std::string image = utf8(dir.path / "gp.iso");
   DumpCheck check;
   std::string error;
-  write(dir.path / "gp.iso", std::string(0x1000, '\0'));
+  // A disc image: OpenGP's reader wants the GameCube magic word.
+  const std::string header = std::string(0x1C, '\0') + "\xC2\x33\x9F\x3D";
+  write(dir.path / "gp.iso", header + std::string(0x1000, '\0'));
   CHECK_FALSE(check_dump(image, "GXXX01", {}, nullptr, &check, &error));  // no known dump
   REQUIRE_MESSAGE(check_dump(image, "GGPE01", {}, nullptr, &check, &error), error);
   CHECK(check.verdict == DumpVerdict::Unknown);
@@ -595,6 +598,7 @@ TEST_CASE("disc images are checked against the known good dumps") {
   auto make = [&](const std::string& tail) {
     fs::remove(dir.path / "gp.iso");
     std::ofstream f(dir.path / "gp.iso", std::ios::binary);
+    f.write(header.data(), static_cast<std::streamsize>(header.size()));
     f.seekp(static_cast<std::streamoff>(kGpSize));
     f.write(tail.data(), static_cast<std::streamsize>(tail.size()));
   };
@@ -645,6 +649,44 @@ TEST_CASE("a disc image of another release says which game it is, and is not rec
   id.clear();
   CHECK_FALSE(add_image(home, utf8(dir.path / "junk.iso"), &id, &error));
   CHECK(id.empty());
+}
+
+TEST_CASE("a CHD is found, added and checked as the disc it holds") {
+  TempDir dir("opengp_launcher_chd");
+  const fs::path src = dir.path / "src";
+  // 3 MB of disc, mostly zeros (which a CHD doesn't store): the header, then
+  // a main.dol of just its 0x100-byte header.
+  std::vector<gekko::u8> image(3 << 20, 0);
+  const std::string header = "GGPE02";
+  std::copy(header.begin(), header.end(), image.begin());
+  for (const auto& [at, word] : {std::pair<std::size_t, gekko::u32>{0x1C, 0xC2339F3D}, {0x420, 0x440}})
+    for (int i = 0; i < 4; ++i) image[at + i] = static_cast<gekko::u8>(word >> (24 - 8 * i));
+  image[0x440 + 0xE0] = 0x12;
+  const std::string sha1 = disc::to_hex(disc::sha1(image.data() + 0x440, 0x100));
+  write(src / "games" / "mkgp2" / "game.toml", "id = \"GGPE02\"\ntitle = \"Mario Kart Arcade GP 2\"\ndol_sha1 = \"" +
+                                                  sha1 + "\"\nexecutable = \"opengp-mkgp2\"\n");
+  fs::create_directories(src / "ISO");
+  const fs::path chd = src / "ISO" / "game.chd";
+  REQUIRE(opengp_test::write_file(chd, opengp_test::make_chd(image, 4096, "DVD ")));
+  REQUIRE(fs::file_size(chd) < (1 << 20));
+  Home home;
+  std::string error, id;
+  REQUIRE_MESSAGE(open_home(src, {}, &home, &error), error);
+
+  // Found in ISO/ ...
+  std::vector<std::string> skipped;
+  const std::vector<GameStatus> status = check_games(home, &skipped);
+  REQUIRE(status.size() == 1);
+  CHECK(status[0].image == utf8(chd));
+  CHECK(skipped.empty());
+  // ... added ...
+  REQUIRE_MESSAGE(add_image(home, utf8(chd), &id, &error), error);
+  CHECK(id == "GGPE02");
+  // ... and checked at the disc's size, not the file's.
+  DumpCheck check;
+  REQUIRE_MESSAGE(check_dump(utf8(chd), "GGPE02", {}, nullptr, &check, &error), error);
+  CHECK(check.verdict == DumpVerdict::Unknown);
+  CHECK(check.note.find("It is 3 MB, smaller than the good dump") == 0);
 }
 
 TEST_CASE("the player is told why a game stopped, and about its reports") {

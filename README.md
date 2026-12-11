@@ -128,7 +128,7 @@ Besides what is above:
   the image after its header, from FIX94's
   [triforce-header-patcher](https://github.com/FIX94/triforce-header-patcher)), in the background,
   on the Play tab (`dump_check`).
-- Drag and drop: drop an `.iso` or `.gcm` on the window to add it, as **Add disc image** does.
+- Drag and drop: drop an `.iso`, `.gcm` or `.chd` on the window to add it, as **Add disc image** does.
 - Updates: in an installed package, a notice at the top of every page says when a new release is
   out (a newer launcher or a newer OpenGP), from the launcher's latest release on GitHub, whose
   files are OpenGP's packages. **Update** downloads this computer's package, checks it against the

@@ -48,7 +48,7 @@ std::vector<std::pair<const installer::GameInfo*, std::string>> find_images(cons
       if (!it->is_regular_file(e)) continue;
       std::string ext = utf8(it->path().extension());
       std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return std::tolower(c); });
-      if (ext != ".iso" && ext != ".gcm" && !compressed(it->path())) continue;
+      if (ext != ".iso" && ext != ".gcm" && ext != ".chd" && !compressed(it->path())) continue;
       const std::string image = utf8(it->path());
       if (const installer::GameInfo* g = installer::identify_image(package, image)) {
         if (!have(g)) found.emplace_back(g, image);

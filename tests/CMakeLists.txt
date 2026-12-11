@@ -1,5 +1,7 @@
 add_executable(test_core test_core.cpp)
 target_link_libraries(test_core PRIVATE launcher_core doctest tomlplusplus)
+# OpenGP's CHD writer for tests (test_chd.h).
+target_include_directories(test_core PRIVATE ${OPENGP_SOURCE_DIR}/tests)
 add_test(NAME core COMMAND test_core)
 
 # A stand-in for a game: restarts itself once (as a game does for its test

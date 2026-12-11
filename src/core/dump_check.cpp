@@ -4,9 +4,9 @@
 
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <vector>
 
+#include "disc/disc.h"
 #include "os/atomic_file.h"
 
 namespace launcher {
@@ -123,16 +123,12 @@ bool check_dump(const std::string& image, const std::string& game_id, const std:
     if (game_id == d.game_id) dump = &d;
   if (!dump) return fail("there is no known dump of " + game_id + " to check against");
 
-  const fs::path path = os::utf8_path(image);
-  std::error_code ec;
-  const std::uint64_t size = fs::file_size(path, ec);
-  if (ec) return fail(image + ": " + ec.message());
-  std::ifstream f(path, std::ios::binary);
-  if (!f) return fail(image + ": cannot open");
-  auto read = [&](std::uint64_t offset, void* dst, std::size_t n) {
-    f.seekg(static_cast<std::streamoff>(offset));
-    return static_cast<bool>(f.read(static_cast<char*>(dst), static_cast<std::streamsize>(n)));
-  };
+  // Through OpenGP's reader, so that a CHD is checked as the disc it holds.
+  disc::Image img;
+  std::string err;
+  if (!img.open(image, &err)) return fail(err);
+  const std::uint64_t size = img.size();
+  auto read = [&](std::uint64_t offset, void* dst, std::size_t n) { return img.read(offset, dst, n); };
 
   DumpCheck check;
   check.dump = dump->name;
