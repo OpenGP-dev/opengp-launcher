@@ -44,7 +44,8 @@ class GameSettings : public QObject {
   Q_PROPERTY(bool pauseInMenu READ pauseInMenu WRITE setPauseInMenu NOTIFY changed)
   Q_PROPERTY(bool pauseInBackground READ pauseInBackground WRITE setPauseInBackground NOTIFY changed)
   Q_PROPERTY(bool brakeGoesBack READ brakeGoesBack WRITE setBrakeGoesBack NOTIFY changed)
-  // The ghost in a 150cc Time Attack: 0 Namco's staff ghost, 1 the player's best, 2 none.
+  // The ghost in Time Attack (GP 2's at 150cc, GP 1's at 50cc): 0 Namco's staff ghost, 1 the player's best,
+  // 2 none.
   Q_PROPERTY(int ghost READ ghost WRITE setGhost NOTIFY changed)
   Q_PROPERTY(QString card READ card WRITE setCard NOTIFY changed)
   // [camera]

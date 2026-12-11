@@ -10,7 +10,6 @@
 #include <QQmlEngine>
 #include <optional>
 
-#include "core/rankings.h"
 
 namespace launcher {
 
@@ -49,8 +48,37 @@ QString Rankings::key(int course, const QString& direction, int engine) {
   return QStringLiteral("%1|%2|%3").arg(course).arg(direction).arg(engine);
 }
 
+void Rankings::setGame(const QString& game) {
+  const rankings::Board* board = rankings::board(game.toStdString());
+  if (!board || board == board_) return;
+  // Start over: the other game's answers, if any come, are not this one's.
+  for (QPointer<QNetworkReply>* r : {&courses_reply_, &board_reply_})
+    if (QNetworkReply* old = *r) {
+      *r = nullptr;
+      old->abort();
+    }
+  board_ = board;
+  engine_ = board->engines[0];
+  direction_ = QStringLiteral("normal");
+  course_ = -1;
+  charts_.clear();
+  courses_state_ = Idle;
+  entries_.clear();
+  board_state_ = Idle;
+  emit changed();
+  emit boardChanged();
+}
+
+QVariantList Rankings::engines() const {
+  QVariantList list;
+  for (std::size_t i = 0; i < board_->engines.size(); ++i)
+    list.append(QVariantMap{{QStringLiteral("label"), QString::fromUtf8(board_->engine_names[i])},
+                            {QStringLiteral("value"), board_->engines[i]}});
+  return list;
+}
+
 void Rankings::setEngine(int engine) {
-  if (engine != 1 && engine != 2) return;
+  if (*rankings::engine(*board_, engine) == '\0') return;
   if (engine == engine_) return;
   engine_ = engine;
   emit changed();
@@ -66,7 +94,7 @@ void Rankings::setDirection(const QString& direction) {
 }
 
 void Rankings::setCourse(int course) {
-  if (course < 0 || course >= rankings::kGp2Courses || course == course_) return;
+  if (course < 0 || course >= board_->courses || course == course_) return;
   course_ = course;
   emit changed();
   load_board();
@@ -74,12 +102,12 @@ void Rankings::setCourse(int course) {
 
 QVariantList Rankings::courses() const {
   QVariantList list;
-  for (int course = 0; course < rankings::kGp2Courses; ++course) {
+  for (int course = 0; course < board_->courses; ++course) {
     const auto it = charts_.constFind(key(course, direction_, engine_));
     QVariantMap c;
     c[QStringLiteral("course")] = course;
-    c[QStringLiteral("cup")] = QString::fromUtf8(rankings::gp2_cup(course));
-    c[QStringLiteral("name")] = QString::fromUtf8(rankings::gp2_course(course));
+    c[QStringLiteral("cup")] = QString::fromUtf8(rankings::cup(*board_, course));
+    c[QStringLiteral("name")] = QString::fromUtf8(rankings::course(*board_, course));
     c[QStringLiteral("firstOfCup")] = course % 2 == 0;
     c[QStringLiteral("record")] =
         it == charts_.cend() ? QString() : QString::fromStdString(rankings::format_time(it->record_ms));
@@ -89,19 +117,23 @@ QVariantList Rankings::courses() const {
   return list;
 }
 
-QString Rankings::courseName() const { return QString::fromUtf8(rankings::gp2_course(course_)); }
+QString Rankings::courseName() const { return QString::fromUtf8(rankings::course(*board_, course_)); }
 
 QString Rankings::chartLabel() const {
   if (course_ < 0) return {};
   return QStringLiteral("%1 · %2 · %3")
-      .arg(QString::fromUtf8(rankings::gp2_cup(course_)), QString::fromUtf8(rankings::gp2_engine(engine_)),
+      .arg(QString::fromUtf8(rankings::cup(*board_, course_)), QString::fromUtf8(rankings::engine(*board_, engine_)),
            direction_ == QLatin1String("reverse") ? QStringLiteral("Reverse") : QStringLiteral("Normal"));
 }
 
 QString Rankings::webPage() const {
-  QString page = QStringLiteral("https://opengp.officiallysp.net/rankings.html");
-  if (course_ >= 0)
-    page += QStringLiteral("#course=%1&cc=%2&dir=%3").arg(course_).arg(engine_ == 2 ? 150 : 100).arg(direction_);
+  // #game=gp1&course=3&cc=50&dir=reverse
+  QString page = QStringLiteral("https://opengp.officiallysp.net/rankings.html#game=") + QString::fromUtf8(board_->game);
+  if (course_ >= 0) {
+    QString cc = QString::fromUtf8(rankings::engine(*board_, engine_));
+    cc.chop(2);  // "cc"
+    page += QStringLiteral("&course=%1&cc=%2&dir=%3").arg(course_).arg(cc, direction_);
+  }
   return page;
 }
 
@@ -114,7 +146,7 @@ void Rankings::open() {
 void Rankings::refresh() { load_courses(); }
 
 QNetworkReply* Rankings::get(const QString& path) {
-  QNetworkRequest request(QUrl(QStringLiteral(LAUNCHER_ONLINE_URL) + path));
+  QNetworkRequest request(QUrl(QStringLiteral(LAUNCHER_ONLINE_URL "/v1/rankings/") + QString::fromUtf8(board_->game) + path));
   request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("OpenGP-Launcher/" LAUNCHER_VERSION));
   request.setRawHeader("Accept", "application/json");
   return network_.get(request);
@@ -128,7 +160,7 @@ void Rankings::load_courses() {
   }
   courses_state_ = Loading;
   emit changed();
-  QNetworkReply* reply = get(QStringLiteral("/v1/rankings/gp2/charts"));
+  QNetworkReply* reply = get(QStringLiteral("/charts"));
   courses_reply_ = reply;
   connect(reply, &QNetworkReply::finished, this, [this, reply] {
     reply->deleteLater();
@@ -146,7 +178,7 @@ void Rankings::load_courses() {
       const int course = c[QStringLiteral("course")].toInt(-1);
       const int engine = c[QStringLiteral("engine_class")].toInt();
       const QString direction = c[QStringLiteral("direction")].toString();
-      if (course < 0 || course >= rankings::kGp2Courses) continue;
+      if (course < 0 || course >= board_->courses || *rankings::engine(*board_, engine) == '\0') continue;
       Chart chart;
       chart.record_ms = c[QStringLiteral("record_ms")].toInteger();
       chart.players = c[QStringLiteral("players")].toInt();
@@ -158,7 +190,7 @@ void Rankings::load_courses() {
     // Nothing chosen yet: the busiest course, in its class and direction.
     if (course_ < 0 && !busiest.isEmpty()) {
       course_ = busiest[QStringLiteral("course")].toInt();
-      engine_ = busiest[QStringLiteral("engine_class")].toInt() == 2 ? 2 : 1;
+      engine_ = busiest[QStringLiteral("engine_class")].toInt();  // one of the game's (as above)
       direction_ = busiest[QStringLiteral("direction")].toString() == QLatin1String("reverse")
                        ? QStringLiteral("reverse")
                        : QStringLiteral("normal");
@@ -179,7 +211,7 @@ void Rankings::load_board() {
   board_state_ = Loading;
   emit boardChanged();
   QNetworkReply* reply =
-      get(QStringLiteral("/v1/rankings/gp2/boards/%1/%2/%3?limit=100").arg(course_).arg(direction_).arg(engine_));
+      get(QStringLiteral("/boards/%1/%2/%3?limit=100").arg(course_).arg(direction_).arg(engine_));
   board_reply_ = reply;
   connect(reply, &QNetworkReply::finished, this, [this, reply] {
     reply->deleteLater();
@@ -199,8 +231,8 @@ void Rankings::load_board() {
       row[QStringLiteral("rank")] = e[QStringLiteral("rank")].toInt();
       row[QStringLiteral("player")] = e[QStringLiteral("player")].toObject()[QStringLiteral("display_name")].toString();
       row[QStringLiteral("character")] =
-          QString::fromUtf8(rankings::gp2_character(e[QStringLiteral("character")].toInt(-1)));
-      row[QStringLiteral("kart")] = QString::fromUtf8(rankings::gp2_kart(e[QStringLiteral("kart")].toInt(-1)));
+          QString::fromUtf8(rankings::character(*board_, e[QStringLiteral("character")].toInt(-1)));
+      row[QStringLiteral("kart")] = QString::fromUtf8(rankings::kart(*board_, e[QStringLiteral("kart")].toInt(-1)));
       row[QStringLiteral("time")] =
           QString::fromStdString(rankings::format_time(e[QStringLiteral("time_ms")].toInteger()));
       const qint64 created = e[QStringLiteral("created_at")].toInteger();

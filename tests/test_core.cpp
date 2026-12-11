@@ -844,22 +844,41 @@ TEST_CASE("a folder the player can't read is passed over, and a folder they can'
 
 TEST_CASE("rankings: GP 2's courses, characters and karts by the services' numbers") {
   using namespace launcher::rankings;
-  CHECK(std::string(gp2_course(0)) == "Mario Highway");
-  CHECK(std::string(gp2_cup(0)) == "Mario Cup");
-  CHECK(std::string(gp2_course(9)) == "Castle Wall");  // Bowser Cup's second
-  CHECK(std::string(gp2_course(12)) == "Yoshi Park 1");
-  CHECK(std::string(gp2_course(15)) == "Waluigi Stadium");
-  CHECK(std::string(gp2_cup(15)) == "Waluigi Cup");
-  CHECK(std::string(gp2_course(16)).empty());
-  CHECK(std::string(gp2_course(-1)).empty());
-  CHECK(std::string(gp2_character(0)) == "Mario");
-  CHECK(std::string(gp2_character(12)) == "Mametchi");
-  CHECK(std::string(gp2_character(13)).empty());
-  CHECK(std::string(gp2_kart(2)) == "Enhanced");
-  CHECK(std::string(gp2_kart(3)).empty());
-  CHECK(std::string(gp2_engine(1)) == "100cc");
-  CHECK(std::string(gp2_engine(2)) == "150cc");
-  CHECK(std::string(gp2_engine(0)).empty());
+  CHECK(board("gp2") == &kGp2);
+  CHECK(board("GGPE02") == &kGp2);
+  CHECK(board("gp3") == nullptr);
+  CHECK(std::string(course(kGp2, 0)) == "Mario Highway");
+  CHECK(std::string(cup(kGp2, 0)) == "Mario Cup");
+  CHECK(std::string(course(kGp2, 9)) == "Castle Wall");  // Bowser Cup's second
+  CHECK(std::string(course(kGp2, 12)) == "Yoshi Park 1");
+  CHECK(std::string(course(kGp2, 15)) == "Waluigi Stadium");
+  CHECK(std::string(cup(kGp2, 15)) == "Waluigi Cup");
+  CHECK(std::string(course(kGp2, 16)).empty());
+  CHECK(std::string(course(kGp2, -1)).empty());
+  CHECK(std::string(character(kGp2, 0)) == "Mario");
+  CHECK(std::string(character(kGp2, 12)) == "Mametchi");
+  CHECK(std::string(character(kGp2, 13)).empty());
+  CHECK(std::string(kart(kGp2, 2)) == "Enhanced");
+  CHECK(std::string(kart(kGp2, 3)).empty());
+  CHECK(std::string(engine(kGp2, 1)) == "100cc");
+  CHECK(std::string(engine(kGp2, 2)) == "150cc");
+  CHECK(std::string(engine(kGp2, 0)).empty());
+}
+
+TEST_CASE("rankings: GP 1 has six cups, eleven characters, 50cc and 150cc, and no karts") {
+  using namespace launcher::rankings;
+  CHECK(board("gp1") == &kGp1);
+  CHECK(board("GGPE01") == &kGp1);
+  CHECK(std::string(course(kGp1, 0)) == "Mario Highway");
+  CHECK(std::string(course(kGp1, 11)) == "Rainbow Downhill");
+  CHECK(std::string(cup(kGp1, 11)) == "Rainbow Cup");
+  CHECK(std::string(course(kGp1, 12)).empty());  // GP 2's Yoshi Cup
+  CHECK(std::string(character(kGp1, 10)) == "Blinky");
+  CHECK(std::string(character(kGp1, 11)).empty());  // GP 2's Waluigi
+  CHECK(std::string(kart(kGp1, 0)).empty());
+  CHECK(std::string(engine(kGp1, 0)) == "50cc");
+  CHECK(std::string(engine(kGp1, 1)) == "150cc");
+  CHECK(std::string(engine(kGp1, 2)).empty());
 }
 
 TEST_CASE("rankings: times as the game shows them") {

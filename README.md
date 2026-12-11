@@ -12,6 +12,8 @@ Arcade GP 2 and GP 1. In one window:
   build it with CMake.
 - **Settings**: video, sound, game, camera, linked cabinets and controls (keyboard, gamepads,
   wheels), written to the same `user/settings.toml` and `user/controls.toml` the games read.
+- **Rankings**: the Internet Ranking's Time Attack times for either game, by class, direction and
+  course, from OpenGP's services.
 - **Saves & data**: Mario Cards (hold, add, rename, copy, save as a file, delete), the game's own
   data (reset), backups of everything (back up, restore), screenshots and the last run's log.
 - **GP DX**: Mario Kart Arcade GP DX is not a Triforce game and OpenGP does not play it; its page
@@ -104,8 +106,8 @@ unpacked into `<home>/update/`, which goes once the new launcher has started.
 
 | | |
 |---|---|
-| `src/core/` | plain C++ on OpenGP's libraries, tested in `tests/`: finding OpenGP (`home`), the games' states (`library`), disc images against the known good dumps (`dump_check`), running a game (`game_process`), building a source tree's games (`source_build`), pictures from TPL textures (`art`), cards and backups (`user_data`), the news feed (`news`), updating a package (`update`), the launcher's settings (`prefs`), keys as SDL scancodes (`scancodes`) |
-| `src/qt/` | what QML sees: `Launcher` (games, play, build, add image), `GameSettings`, `Controls`, `UserData`, `News`, `Updater`, and the pictures (`art_maker`) |
+| `src/core/` | plain C++ on OpenGP's libraries, tested in `tests/`: finding OpenGP (`home`), the games' states (`library`), disc images against the known good dumps (`dump_check`), running a game (`game_process`), building a source tree's games (`source_build`), pictures from TPL textures (`art`), cards and backups (`user_data`), the news feed (`news`), updating a package (`update`), the launcher's settings (`prefs`), the Internet Ranking's names and times (`rankings`), keys as SDL scancodes (`scancodes`) |
+| `src/qt/` | what QML sees: `Launcher` (games, play, build, add image), `GameSettings`, `Controls`, `UserData`, `News`, `Updater`, `Rankings`, `Online`, and the pictures (`art_maker`) |
 | `src/qml/` | the interface (Qt Quick) |
 
 Things it takes care of:
