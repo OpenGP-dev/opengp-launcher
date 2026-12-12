@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <iterator>
 #include <map>
+#include <string_view>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -61,6 +62,30 @@ std::string last_error(const std::string& what) {
   return what + " (Windows error " + std::to_string(GetLastError()) + ")";
 }
 
+// The launcher's environment without the variables in `unset` (names are
+// case-insensitive on Windows), as a block for CreateProcessW.
+std::wstring environment_without(const std::vector<std::string>& unset) {
+  std::wstring block;
+  wchar_t* env = GetEnvironmentStringsW();
+  if (!env) return block;
+  for (const wchar_t* var = env; *var; var += wcslen(var) + 1) {
+    const std::wstring entry(var);
+    // Entries for drive letters' current folders start with '=': kept.
+    const std::size_t eq = entry.find(L'=', 1);
+    const std::wstring name = entry.substr(0, eq);
+    bool drop = false;
+    for (const std::string& u : unset)
+      if (CompareStringOrdinal(name.c_str(), -1, wide(u).c_str(), -1, TRUE) == CSTR_EQUAL) drop = true;
+    if (!drop) {
+      block += entry;
+      block += L'\0';
+    }
+  }
+  FreeEnvironmentStringsW(env);
+  block += L'\0';
+  return block;
+}
+
 }  // namespace
 
 // A process's executable, as a path.
@@ -89,7 +114,7 @@ GameProcess::GameProcess() : impl_(std::make_unique<Impl>()) {}
 GameProcess::~GameProcess() = default;
 
 bool GameProcess::start(const std::string& exe, const std::vector<std::string>& args, const std::string& log,
-                        std::string* error) {
+                        std::string* error, const std::vector<std::string>& unset_env) {
   auto fail = [&](const std::string& msg) {
     if (error) *error = msg;
     return false;
@@ -133,13 +158,16 @@ bool GameProcess::start(const std::string& exe, const std::vector<std::string>& 
   append_quoted(cmd, app);
   for (const std::string& a : args) append_quoted(cmd, wide(a));
   const std::wstring dir = std::filesystem::path(app).parent_path().wstring();
+  std::wstring env;
+  if (!unset_env.empty()) env = environment_without(unset_env);
 
   // Suspended until it is in the job, so that it cannot restart outside it.
   PROCESS_INFORMATION pi{};
   const BOOL ok = CreateProcessW(app.c_str(), cmd.data(), nullptr, nullptr, TRUE,
                                  CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT |
                                      CREATE_UNICODE_ENVIRONMENT,
-                                 nullptr, dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
+                                 env.empty() ? nullptr : env.data(), dir.empty() ? nullptr : dir.c_str(),
+                                 &si.StartupInfo, &pi);
   const std::string started = ok ? std::string() : last_error("cannot start " + exe);
   DeleteProcThreadAttributeList(list);
   CloseHandle(out);
@@ -205,7 +233,7 @@ GameProcess::GameProcess() : impl_(std::make_unique<Impl>()) {}
 GameProcess::~GameProcess() = default;
 
 bool GameProcess::start(const std::string& exe, const std::vector<std::string>& args, const std::string& log,
-                        std::string* error) {
+                        std::string* error, const std::vector<std::string>& unset_env) {
   posix_spawn_file_actions_t actions;
   posix_spawn_file_actions_init(&actions);
   posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0);
@@ -215,7 +243,17 @@ bool GameProcess::start(const std::string& exe, const std::vector<std::string>& 
   argv.push_back(const_cast<char*>(exe.c_str()));
   for (const std::string& a : args) argv.push_back(const_cast<char*>(a.c_str()));
   argv.push_back(nullptr);
-  const int err = posix_spawn(&impl_->pid, exe.c_str(), &actions, nullptr, argv.data(), environ);
+  std::vector<char*> envp;
+  for (char** var = environ; *var; ++var) {
+    const std::string_view entry(*var);
+    const std::string_view name = entry.substr(0, entry.find('='));
+    bool drop = false;
+    for (const std::string& u : unset_env)
+      if (name == u) drop = true;
+    if (!drop) envp.push_back(*var);
+  }
+  envp.push_back(nullptr);
+  const int err = posix_spawn(&impl_->pid, exe.c_str(), &actions, nullptr, argv.data(), envp.data());
   posix_spawn_file_actions_destroy(&actions);
   if (err != 0) {
     if (error) *error = "cannot start " + exe + " (error " + std::to_string(err) + ")";

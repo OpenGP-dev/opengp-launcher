@@ -31,6 +31,7 @@
 
 #include "core/home.h"
 #include "installer/installer.h"
+#include "qt/arcade_gdx.h"
 #include "qt/controls.h"
 #include "qt/game_settings.h"
 #include "qt/launcher.h"
@@ -180,6 +181,7 @@ int main(int argc, char** argv) {
   GameSettings settings(settings_path);
   Controls controls(controls_path);
   Online online(online_path);  // after the settings: the server's address is there
+  ArcadeGdx arcade_gdx(launcher);  // GP DX's page: the player's Arcade GDX, if they have it
   if (args.isSet(game_opt))
     for (int i = 0; i < launcher.games()->rowCount(); ++i)
       if (launcher.games()->at(i).id == args.value(game_opt)) launcher.setCurrentIndex(i);
@@ -209,10 +211,15 @@ int main(int argc, char** argv) {
     online.suspend();
   });
   QObject::connect(&launcher, &Launcher::gameEnded, [&] {
-    controls.resume();
+    if (!arcade_gdx.running()) controls.resume();
     settings.set_locked(false);
     online.resume();
     user_data.refresh();
+  });
+  // So does Arcade GDX (which leaves OpenGP's settings and saves alone).
+  QObject::connect(&arcade_gdx, &ArcadeGdx::started, [&] { controls.suspend(); });
+  QObject::connect(&arcade_gdx, &ArcadeGdx::ended, [&] {
+    if (launcher.runningId().isEmpty()) controls.resume();
   });
   QObject::connect(&launcher, &Launcher::quitRequested, &app, &QCoreApplication::quit, Qt::QueuedConnection);
 

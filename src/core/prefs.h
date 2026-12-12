@@ -35,6 +35,7 @@ struct Prefs {
   std::string news_url;                  // instead of the built-in one (testing)
   std::set<std::string> news_seen;       // news items the player has seen
   std::map<std::string, ImageCheck> image_checks;  // by game ID
+  std::string arcade_gdx;                // Arcade GDX's program, if the player has it (core/arcade_gdx.h)
 
   bool operator==(const Prefs&) const = default;
 };

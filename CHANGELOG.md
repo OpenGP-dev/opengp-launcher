@@ -16,6 +16,10 @@ With OpenGP's next release: GP 1 on the Internet Ranking, wheels' steering range
   built and its main.dol's SHA-1, as OpenGP's installer does; dumps whose header has a placeholder
   ID (RELSAB) are known by their executable.
 - **Settings > Game**: **Ghost** says the staff ghost races at 150cc in GP 2 and 50cc in GP 1.
+- **GP DX**: the page offers Arcade GDX by MrPinguimBr, a loader that plays GP DX 1.18.16 on
+  Windows and, with Wine, on Linux. **I have Arcade GDX** picks its program once; then **Play** and
+  **Controls & Banapass** start it, and what it prints goes in `logs/arcade-gdx.log`. The launcher
+  only starts it: it never downloads, updates or changes Arcade GDX or its files.
 - OpenGP (the `external/OpenGP` submodule) is updated to its next release's work so far.
 
 ## 1.1.0 (2026-12-06)

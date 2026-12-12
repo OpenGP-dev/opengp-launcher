@@ -67,6 +67,7 @@ bool load_prefs(const std::string& path, Prefs* prefs, std::string* error) {
       p.image_checks[std::string(id.str())] = std::move(ic);
     }
   }
+  p.arcade_gdx = t["arcade_gdx"]["program"].value_or(p.arcade_gdx);
   *prefs = std::move(p);
   return true;
 }
@@ -90,6 +91,7 @@ bool save_prefs(const std::string& path, const Prefs& prefs, std::string* error)
                                   {"dump", c.dump},
                                   {"note", c.note}});
   if (!checks.empty()) t.insert("image_checks", std::move(checks));
+  if (!prefs.arcade_gdx.empty()) t.insert("arcade_gdx", toml::table{{"program", prefs.arcade_gdx}});
   std::ostringstream out;
   out << "# The OpenGP launcher's settings (the games' are in settings.toml).\n\n" << t << "\n";
   const std::string text = out.str();

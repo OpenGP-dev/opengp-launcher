@@ -1,5 +1,6 @@
 # The launcher's core: plain C++ on OpenGP's libraries (tested in tests/).
 add_library(launcher_core STATIC
+  core/arcade_gdx.cpp
   core/art.cpp
   core/dump_check.cpp
   core/game_end.cpp
@@ -77,6 +78,7 @@ qt_add_qml_module(opengp_launcher
     qt/online.cpp qt/online.h
     qt/updater.cpp qt/updater.h
     qt/art_maker.cpp qt/art_maker.h
+    qt/arcade_gdx.cpp qt/arcade_gdx.h
 )
 target_include_directories(opengp_launcher PRIVATE . qt)
 target_link_libraries(opengp_launcher PRIVATE launcher_core opengp_online Qt6::Quick Qt6::QuickControls2 Qt6::Network)

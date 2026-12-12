@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Arcade GDX on the GP DX page (core/arcade_gdx.h): the player points the
+// launcher at their copy once, the launcher checks it (--version) and keeps
+// its path in launcher.toml, then starts it to play or to set it up. Its
+// output goes to user/logs/arcade-gdx.log.
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QUrl>
+#include <QtQmlIntegration>
+
+class QJSEngine;
+class QProcess;
+class QQmlEngine;
+
+namespace launcher {
+
+class Launcher;
+
+class ArcadeGdx : public QObject {
+  Q_OBJECT
+  QML_ELEMENT
+  QML_SINGLETON
+  Q_PROPERTY(int state READ state NOTIFY changed)
+  Q_PROPERTY(QString program READ program NOTIFY changed)  // its path, as the player picked it
+  Q_PROPERTY(QString version READ version NOTIFY changed)
+  Q_PROPERTY(QString problem READ problem NOTIFY changed)  // why it can't be used (state Problem)
+  Q_PROPERTY(bool running READ running NOTIFY changed)
+
+ public:
+  // None: the player hasn't pointed the launcher at it. Checking: asking it
+  // its version. Ready: it answered. Problem: it didn't (see problem).
+  enum State { None, Checking, Ready, Problem };
+  Q_ENUM(State)
+
+  explicit ArcadeGdx(Launcher& launcher, QObject* parent = nullptr);
+  ~ArcadeGdx() override;
+  static ArcadeGdx* create(QQmlEngine*, QJSEngine*);
+
+  int state() const { return state_; }
+  QString program() const { return program_; }
+  QString version() const { return version_; }
+  QString problem() const { return problem_; }
+  bool running() const { return running_; }
+
+  // The player picked its program: check it, and keep it if it's Arcade GDX.
+  Q_INVOKABLE void choose(const QUrl& file);
+  Q_INVOKABLE void forget();
+  Q_INVOKABLE void play();
+  Q_INVOKABLE void configure();  // its controls, Banapass cards and options
+
+ signals:
+  void changed();
+  void message(const QString& text, bool error);
+  void started(bool playing);  // the launcher lets go of the controllers
+  void ended();
+
+ private:
+  // Asks `path` its version. Keeps it (and saves the preference) if it
+  // answers as Arcade GDX; otherwise `keep_old` leaves the last one as it was.
+  void check(const QString& path, bool keep_old);
+  void finish_check(const QString& path, bool keep_old, bool ran, const QString& output);
+  void run(bool playing);
+  void set_state(State state, const QString& problem = {});
+
+  static inline ArcadeGdx* instance_ = nullptr;
+  Launcher& launcher_;
+  int state_ = None;
+  QString program_, version_, problem_;
+  bool running_ = false;
+  QProcess* check_ = nullptr;  // the --version being asked
+};
+
+}  // namespace launcher

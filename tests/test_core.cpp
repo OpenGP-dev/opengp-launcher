@@ -7,6 +7,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <sstream>
@@ -16,6 +17,7 @@
 
 #include <SDL3/SDL_scancode.h>
 
+#include "core/arcade_gdx.h"
 #include "core/art.h"
 #include "core/dump_check.h"
 #include "core/game_end.h"
@@ -150,6 +152,7 @@ TEST_CASE("the launcher's settings are kept") {
   prefs.news_url = "file:///news.toml";
   prefs.news_seen = {"a", "b"};
   prefs.image_checks["GGPE02"] = {"/games/gp2.iso", 503316480, 1234567890123, "good", "GP 2 [Feb 7 2007]", ""};
+  prefs.arcade_gdx = "/games/Arcade GDX/ArcadeGDX.sh";
   REQUIRE(save_prefs(path, prefs, &error));
   Prefs back;
   REQUIRE(load_prefs(path, &back, &error));
@@ -499,6 +502,45 @@ TEST_CASE("a game that restarts itself is followed until it really ends") {
 
   GameProcess missing;
   CHECK_FALSE(missing.start(utf8(dir.path / "no-such-game"), {}, log, &error));
+}
+
+TEST_CASE("Arcade GDX: its version, what it's started with, and what it isn't given") {
+  CHECK(arcade_gdx_version("Arcade GDX 1.0.17\n") == "1.0.17");
+  CHECK(arcade_gdx_version("Arcade GDX 1.0.17\r\n") == "1.0.17");
+  CHECK(arcade_gdx_version("a warning first\nArcade GDX 1.2.0-beta\n") == "1.2.0-beta");
+  CHECK(arcade_gdx_version("OpenGP Launcher 1.1.0 (OpenGP 1.1.0)\n").empty());
+  CHECK(arcade_gdx_version("Arcade GDX\n").empty());
+  CHECK(arcade_gdx_version("Arcade GDX is starting\n").empty());
+  CHECK(arcade_gdx_version("").empty());
+  CHECK(arcade_gdx_args(ArcadeGdxAction::Version) == std::vector<std::string>{"--version"});
+  CHECK(arcade_gdx_args(ArcadeGdxAction::Play) == std::vector<std::string>{"--play"});
+  CHECK(arcade_gdx_args(ArcadeGdxAction::Config) == std::vector<std::string>{"--config"});
+  for (ArcadeGdxAction a : {ArcadeGdxAction::Version, ArcadeGdxAction::Play, ArcadeGdxAction::Config})
+    for (const std::string& arg : arcade_gdx_args(a)) CHECK(arg.rfind("--data", 0) != 0);
+  const std::vector<std::string>& unset = arcade_gdx_unset_env();
+  CHECK(std::find(unset.begin(), unset.end(), "LD_LIBRARY_PATH") != unset.end());
+  CHECK(std::find(unset.begin(), unset.end(), "OPENGP_LAUNCHER") != unset.end());
+}
+
+TEST_CASE("a program is started without the environment variables the launcher drops") {
+  TempDir dir("opengp_launcher_env");
+  const std::string log = utf8(dir.path / "env.log");
+#ifdef _WIN32
+  _putenv_s("OPENGP_TEST_DROPPED", "1");
+  _putenv_s("OPENGP_TEST_KEPT", "2");
+#else
+  setenv("OPENGP_TEST_DROPPED", "1", 1);
+  setenv("OPENGP_TEST_KEPT", "2", 1);
+#endif
+  GameProcess program;
+  std::string error;
+  REQUIRE_MESSAGE(program.start(FAKE_GAME, {"--env", "OPENGP_TEST_DROPPED", "--env", "OPENGP_TEST_KEPT"}, log,
+                                &error, {"OPENGP_TEST_DROPPED"}),
+                  error);
+  CHECK(program.wait().exit_code == 0);
+  const std::string text = read(log);
+  CHECK(text.find("OPENGP_TEST_DROPPED unset") != std::string::npos);
+  CHECK(text.find("OPENGP_TEST_KEPT=2") != std::string::npos);
 }
 
 TEST_CASE("a game started elsewhere is running while it holds its lock") {

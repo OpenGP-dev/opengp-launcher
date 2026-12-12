@@ -23,9 +23,10 @@ class GameProcess {
   GameProcess& operator=(const GameProcess&) = delete;
 
   // Starts `exe` (UTF-8) with `args`; its output (stdout and stderr) replaces
-  // the file `log`.
+  // the file `log`. It gets the launcher's environment without the variables
+  // named in `unset_env`.
   bool start(const std::string& exe, const std::vector<std::string>& args, const std::string& log,
-             std::string* error);
+             std::string* error, const std::vector<std::string>& unset_env = {});
 
   struct Result {
     int exit_code = 0;     // the last process's
