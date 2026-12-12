@@ -32,7 +32,8 @@ struct DumpCheck {
   std::string body_sha1;  // what it hashed to ("" if it was not hashed)
 };
 
-// Checks `image` (UTF-8 path), which add_image has found to be the game
+// Checks `image` (UTF-8 path; a plain image or a CHD, as the disc it holds),
+// which add_image has found to be the game
 // `game_id`. Reports the fraction done; stops with the error "cancelled" when
 // `cancel` is set. Fails if the image cannot be read or the game has no known
 // dump.

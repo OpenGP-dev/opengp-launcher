@@ -172,7 +172,7 @@ Popup {
                     Heading { text: "Time Attack"; first: true }
                     SettingRow {
                         label: "Ghost"
-                        help: ["Namco's ghost (150cc only).", "Your fastest time.", "No ghost."][GameSettings.ghost]
+                        help: ["Namco's ghost (GP 2 at 150cc, GP 1 at 50cc).", "Your fastest time.", "No ghost."][GameSettings.ghost]
                         Choice {
                             model: ["Staff ghost", "Your best", "Off"]
                             currentIndex: GameSettings.ghost

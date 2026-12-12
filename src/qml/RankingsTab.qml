@@ -4,14 +4,21 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// GP 2's Internet Ranking: each course's record by class and direction, and
-// the chosen course's board, from OpenGP's services (qt/rankings.h). Read
+// The game's Internet Ranking: each course's record by class and direction,
+// and the chosen course's board, from OpenGP's services (qt/rankings.h). Read
 // when the tab is shown.
 Item {
     id: tab
+    property string gameId  // GGPE02, GGPE01
 
-    onVisibleChanged: if (visible) Rankings.open()
-    Component.onCompleted: if (visible) Rankings.open()
+    function show() {
+        if (!visible || gameId.length === 0) return
+        Rankings.game = gameId
+        Rankings.open()
+    }
+    onVisibleChanged: show()
+    onGameIdChanged: show()
+    Component.onCompleted: show()
 
     RowLayout {
         anchors.fill: parent
@@ -30,7 +37,7 @@ Item {
             RowLayout {
                 spacing: 10
                 Segmented {
-                    choices: [{ label: "100cc", value: 1 }, { label: "150cc", value: 2 }]
+                    choices: Rankings.engines
                     current: Rankings.engine
                     onPicked: value => Rankings.engine = value
                 }
@@ -201,6 +208,7 @@ Item {
                 BoardRow {
                     Layout.fillWidth: true
                     heading: true
+                    karts: Rankings.karts
                     rank: "#"
                     player: "Player"
                     character: "Character"
@@ -219,6 +227,7 @@ Item {
                     delegate: BoardRow {
                         required property var modelData
                         width: board.width - 12
+                        karts: Rankings.karts
                         first: modelData.rank === 1
                         rank: String(modelData.rank)
                         player: modelData.player
@@ -283,6 +292,7 @@ Item {
         id: row
         property bool heading: false
         property bool first: false
+        property bool karts: true  // a Kart column (GP 1's times don't say)
         property string rank
         property string player
         property string card
@@ -334,6 +344,7 @@ Item {
                 elide: Text.ElideRight
             }
             Text {
+                visible: row.karts
                 Layout.preferredWidth: 90
                 text: row.kart
                 color: row.heading ? Theme.faint : Theme.dim

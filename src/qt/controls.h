@@ -31,6 +31,10 @@ class Controls : public QObject {
   Q_PROPERTY(double forceFeedback READ forceFeedback WRITE setForceFeedback NOTIFY changed)
   Q_PROPERTY(double steerSpeed READ steerSpeed WRITE setSteerSpeed NOTIFY changed)
   Q_PROPERTY(double deadzone READ deadzone WRITE setDeadzone NOTIFY changed)
+  // Wheels (other controllers): how far the wheel turns from lock to lock, and
+  // how far it is turned for full lock in the game, in degrees.
+  Q_PROPERTY(double wheelRotation READ wheelRotation WRITE setWheelRotation NOTIFY changed)
+  Q_PROPERTY(double wheelRange READ wheelRange WRITE setWheelRange NOTIFY changed)
   Q_PROPERTY(bool backgroundInput READ backgroundInput WRITE setBackgroundInput NOTIFY changed)
   Q_PROPERTY(QStringList connected READ connected NOTIFY devicesChanged)
   Q_PROPERTY(bool locked READ locked NOTIFY changed)
@@ -55,6 +59,10 @@ class Controls : public QObject {
   void setSteerSpeed(double v);
   double deadzone() const;
   void setDeadzone(double v);
+  double wheelRotation() const;
+  void setWheelRotation(double v);
+  double wheelRange() const;
+  void setWheelRange(double v);
   bool backgroundInput() const;
   void setBackgroundInput(bool v);
   QStringList connected() const { return connected_; }

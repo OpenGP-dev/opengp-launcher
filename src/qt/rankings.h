@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Internet Ranking for QML (GP 2's Rankings tab): each course's record by
-// class and direction, and one course's board, read from OpenGP's services
-// (LAUNCHER_ONLINE_URL, OpenGP-dev/opengp-services) when the tab is shown.
-// Nothing is sent but the requests; nothing is kept between runs.
+// The Internet Ranking for QML (each game's Rankings tab): the game's records
+// for each course by class and direction, and one course's board, read from
+// OpenGP's services (LAUNCHER_ONLINE_URL, OpenGP-dev/opengp-services) when the
+// tab is shown. Nothing is sent but the requests; nothing is kept between runs.
 #pragma once
 
 #include <QDateTime>
@@ -13,6 +13,8 @@
 #include <QPointer>
 #include <QVariantList>
 #include <QtQmlIntegration>
+
+#include "core/rankings.h"
 
 class QNetworkReply;
 class QQmlEngine;
@@ -24,9 +26,14 @@ class Rankings : public QObject {
   Q_OBJECT
   QML_ELEMENT
   QML_SINGLETON
-  Q_PROPERTY(int engine READ engine WRITE setEngine NOTIFY changed)               // 1 100cc, 2 150cc
+  // GGPE02 or GGPE01 (or the services' gp2, gp1). Another game's choices start over.
+  Q_PROPERTY(QString game READ game WRITE setGame NOTIFY changed)
+  // The game's classes, slower first: [{label: "100cc", value: 1}] (GP 2 1 and 2, GP 1 0 and 1).
+  Q_PROPERTY(QVariantList engines READ engines NOTIFY changed)
+  Q_PROPERTY(bool karts READ karts NOTIFY changed)  // its times say which kart (GP 1's don't)
+  Q_PROPERTY(int engine READ engine WRITE setEngine NOTIFY changed)               // one of engines' values
   Q_PROPERTY(QString direction READ direction WRITE setDirection NOTIFY changed)  // "normal" or "reverse"
-  Q_PROPERTY(int course READ course WRITE setCourse NOTIFY changed)               // 0-15, -1 none yet
+  Q_PROPERTY(int course READ course WRITE setCourse NOTIFY changed)               // 0-15 (GP 1 0-11), -1 none yet
   // [{course, cup, name, record, players, firstOfCup}] for this class and direction.
   Q_PROPERTY(QVariantList courses READ courses NOTIFY changed)
   Q_PROPERTY(QString courseName READ courseName NOTIFY changed)
@@ -45,6 +52,10 @@ class Rankings : public QObject {
   explicit Rankings(QObject* parent);
   static Rankings* create(QQmlEngine*, QJSEngine*);
 
+  QString game() const { return QString::fromUtf8(board_->game_id); }
+  void setGame(const QString& game);
+  QVariantList engines() const;
+  bool karts() const { return board_->karts; }
   int engine() const { return engine_; }
   void setEngine(int engine);
   QString direction() const { return direction_; }
@@ -75,14 +86,15 @@ class Rankings : public QObject {
     int players = 0;
   };
 
-  QNetworkReply* get(const QString& path);
+  QNetworkReply* get(const QString& path);  // under /v1/rankings/<game>
   void load_courses();
   void load_board();
   static QString key(int course, const QString& direction, int engine);
 
   static inline Rankings* instance_ = nullptr;
   QNetworkAccessManager network_;
-  int engine_ = 1;
+  const rankings::Board* board_ = &rankings::kGp2;
+  int engine_ = rankings::kGp2.engines[0];
   QString direction_ = QStringLiteral("normal");
   int course_ = -1;
   QHash<QString, Chart> charts_;

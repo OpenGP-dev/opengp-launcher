@@ -13,7 +13,7 @@ ApplicationWindow {
     property var game: ({})
     property bool home: true  // Home, else the chosen game's page
     property bool dx: false   // GP DX's page (not OpenGP's game) instead of either
-    property int tab: 0       // the game's page: 0 play, 1 saves & data, 2 rankings (GP 2)
+    property int tab: 0       // the game's page: 0 play, 1 saves & data, 2 rankings
     property bool closeAfterBuild: false  // closed during an install or a build: once it has stopped
     // Room the update notice takes at the top right, which titles under it leave.
     readonly property real noticeSpace: updateNotice.visible ? updateNotice.width + 24 : 0
@@ -29,8 +29,8 @@ ApplicationWindow {
         game = Launcher.games.get(Launcher.currentIndex)
         if (tab === 2 && !hasRankings) tab = 0
     }
-    // The Internet Ranking has GP 2's times only.
-    readonly property bool hasRankings: game.gameId === "GGPE02"
+    // The Internet Ranking has both games' Time Attack times.
+    readonly property bool hasRankings: game.gameId === "GGPE02" || game.gameId === "GGPE01"
     function addImage() { imageDialog.open() }
     function openGame(index) {
         Launcher.currentIndex = index
@@ -207,7 +207,7 @@ ApplicationWindow {
                         onAddImage: window.addImage()
                     }
                     SavesTab {}
-                    RankingsTab {}
+                    RankingsTab { gameId: window.hasRankings ? window.game.gameId : "" }
                 }
 
                 PlayBar {
@@ -272,7 +272,7 @@ ApplicationWindow {
         id: imageDialog
         title: "Add a disc image"
         // Compressed images too, so that choosing one says how to convert it.
-        nameFilters: ["Disc images (*.iso *.gcm *.rvz *.gcz *.wia *.ciso)", "All files (*)"]
+        nameFilters: ["Disc images (*.iso *.gcm *.chd *.rvz *.gcz *.wia *.ciso)", "All files (*)"]
         onAccepted: Launcher.addImage(selectedFile)
     }
 }

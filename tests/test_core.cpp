@@ -31,6 +31,7 @@
 #include "core/user_data.h"
 #include "app/paths.h"
 #include "disc/sha1.h"
+#include "test_chd.h"
 
 using namespace launcher;
 
@@ -537,7 +538,8 @@ TEST_CASE("a source tree's game is built with CMake from the player's image") {
 
   // Only the supported release.
   CHECK_FALSE(extract_dol(home, game, (dir.path / "game.iso").string(), &error));
-  CHECK(error.find("not the supported release") != std::string::npos);
+  CHECK(error.find("Mario Kart Arcade GP 2, but not the release OpenGP supports: its main.dol's SHA-1 is ") !=
+        std::string::npos);
   game.info.dol_sha1 = disc::to_hex(disc::sha1(dol.data(), dol.size()));
   REQUIRE_MESSAGE(extract_dol(home, game, (dir.path / "game.iso").string(), &error), error);
   CHECK(read(src / "orig" / "GGPE02" / "sys" / "main.dol") == dol);
@@ -583,7 +585,9 @@ TEST_CASE("disc images are checked against the known good dumps") {
   const std::string image = utf8(dir.path / "gp.iso");
   DumpCheck check;
   std::string error;
-  write(dir.path / "gp.iso", std::string(0x1000, '\0'));
+  // A disc image: OpenGP's reader wants the GameCube magic word.
+  const std::string header = std::string(0x1C, '\0') + "\xC2\x33\x9F\x3D";
+  write(dir.path / "gp.iso", header + std::string(0x1000, '\0'));
   CHECK_FALSE(check_dump(image, "GXXX01", {}, nullptr, &check, &error));  // no known dump
   REQUIRE_MESSAGE(check_dump(image, "GGPE01", {}, nullptr, &check, &error), error);
   CHECK(check.verdict == DumpVerdict::Unknown);
@@ -595,6 +599,7 @@ TEST_CASE("disc images are checked against the known good dumps") {
   auto make = [&](const std::string& tail) {
     fs::remove(dir.path / "gp.iso");
     std::ofstream f(dir.path / "gp.iso", std::ios::binary);
+    f.write(header.data(), static_cast<std::streamsize>(header.size()));
     f.seekp(static_cast<std::streamoff>(kGpSize));
     f.write(tail.data(), static_cast<std::streamsize>(tail.size()));
   };
@@ -638,13 +643,80 @@ TEST_CASE("a disc image of another release says which game it is, and is not rec
   // The launcher keeps the reason on that game's page.
   CHECK_FALSE(add_image(home, utf8(dir.path / "game.iso"), &id, &error));
   CHECK(id == "GGPE02");
-  CHECK(error.find("not a release OpenGP supports") != std::string::npos);
+  CHECK(error.find("This is Mario Kart Arcade GP 2, but not the release OpenGP supports") == 0);
   CHECK(app::remembered_image(home.user_dir, "GGPE02").empty());
 
   // Not a disc image at all: no game to say.
   id.clear();
   CHECK_FALSE(add_image(home, utf8(dir.path / "junk.iso"), &id, &error));
   CHECK(id.empty());
+}
+
+TEST_CASE("a dump with a placeholder ID is known by the release its main.dol names") {
+  TempDir dir("opengp_launcher_release");
+  const fs::path src = dir.path / "src";
+  write(src / "games" / "mkgp2" / "game.toml",
+        std::string(kGameToml) +
+            "release_tag = \"MK2100-4-NA-\"\nrelease = \"MK2100-4-NA-MPR0-A36\"\nbuilt = \"2007-02-06\"\n");
+  // RELSAB, around a main.dol whose one section is the release's text.
+  using namespace std::string_literals;
+  const std::string text = "MK2100-4-NA-MPRO-B00\0BUILD Aug 20 2007 : 10:12:13\0"s;
+  std::string image(0x2200, '\0');
+  image.replace(0, 6, "RELSAB");
+  image.replace(0x1C, 4, "\xC2\x33\x9F\x3D");
+  image.replace(0x420, 4, "\0\0\x20\0"s);      // main.dol at 0x2000
+  image.replace(0x2000, 4, "\0\0\x01\0"s);     // its text 0 at 0x100 in it,
+  image.replace(0x2090, 4, "\0\0\x01\0"s);     // 0x100 bytes
+  image.replace(0x2100, text.size(), text);
+  write(dir.path / "relsab.iso", image);
+  Home home;
+  std::string error, id;
+  REQUIRE_MESSAGE(open_home(src, {}, &home, &error), error);
+  REQUIRE(home.games[0].info.release == "MK2100-4-NA-MPR0-A36");
+
+  CHECK_FALSE(add_image(home, utf8(dir.path / "relsab.iso"), &id, &error));
+  CHECK(id == "GGPE02");
+  CHECK(error.find("This is Mario Kart Arcade GP 2 release MK2100-4-NA-MPRO-B00 (built 2007-08-20), not the release "
+                   "OpenGP supports (MK2100-4-NA-MPR0-A36, built 2007-02-06): its main.dol's SHA-1 is ") == 0);
+  CHECK(error.find(", not abc.") != std::string::npos);
+}
+
+TEST_CASE("a CHD is found, added and checked as the disc it holds") {
+  TempDir dir("opengp_launcher_chd");
+  const fs::path src = dir.path / "src";
+  // 3 MB of disc, mostly zeros (which a CHD doesn't store): the header, then
+  // a main.dol of just its 0x100-byte header.
+  std::vector<gekko::u8> image(3 << 20, 0);
+  const std::string header = "GGPE02";
+  std::copy(header.begin(), header.end(), image.begin());
+  for (const auto& [at, word] : {std::pair<std::size_t, gekko::u32>{0x1C, 0xC2339F3D}, {0x420, 0x440}})
+    for (int i = 0; i < 4; ++i) image[at + i] = static_cast<gekko::u8>(word >> (24 - 8 * i));
+  image[0x440 + 0xE0] = 0x12;
+  const std::string sha1 = disc::to_hex(disc::sha1(image.data() + 0x440, 0x100));
+  write(src / "games" / "mkgp2" / "game.toml", "id = \"GGPE02\"\ntitle = \"Mario Kart Arcade GP 2\"\ndol_sha1 = \"" +
+                                                  sha1 + "\"\nexecutable = \"opengp-mkgp2\"\n");
+  fs::create_directories(src / "ISO");
+  const fs::path chd = src / "ISO" / "game.chd";
+  REQUIRE(opengp_test::write_file(chd, opengp_test::make_chd(image, 4096, "DVD ")));
+  REQUIRE(fs::file_size(chd) < (1 << 20));
+  Home home;
+  std::string error, id;
+  REQUIRE_MESSAGE(open_home(src, {}, &home, &error), error);
+
+  // Found in ISO/ ...
+  std::vector<std::string> skipped;
+  const std::vector<GameStatus> status = check_games(home, &skipped);
+  REQUIRE(status.size() == 1);
+  CHECK(status[0].image == utf8(chd));
+  CHECK(skipped.empty());
+  // ... added ...
+  REQUIRE_MESSAGE(add_image(home, utf8(chd), &id, &error), error);
+  CHECK(id == "GGPE02");
+  // ... and checked at the disc's size, not the file's.
+  DumpCheck check;
+  REQUIRE_MESSAGE(check_dump(utf8(chd), "GGPE02", {}, nullptr, &check, &error), error);
+  CHECK(check.verdict == DumpVerdict::Unknown);
+  CHECK(check.note.find("It is 3 MB, smaller than the good dump") == 0);
 }
 
 TEST_CASE("the player is told why a game stopped, and about its reports") {
@@ -772,22 +844,41 @@ TEST_CASE("a folder the player can't read is passed over, and a folder they can'
 
 TEST_CASE("rankings: GP 2's courses, characters and karts by the services' numbers") {
   using namespace launcher::rankings;
-  CHECK(std::string(gp2_course(0)) == "Mario Highway");
-  CHECK(std::string(gp2_cup(0)) == "Mario Cup");
-  CHECK(std::string(gp2_course(9)) == "Castle Wall");  // Bowser Cup's second
-  CHECK(std::string(gp2_course(12)) == "Yoshi Park 1");
-  CHECK(std::string(gp2_course(15)) == "Waluigi Stadium");
-  CHECK(std::string(gp2_cup(15)) == "Waluigi Cup");
-  CHECK(std::string(gp2_course(16)).empty());
-  CHECK(std::string(gp2_course(-1)).empty());
-  CHECK(std::string(gp2_character(0)) == "Mario");
-  CHECK(std::string(gp2_character(12)) == "Mametchi");
-  CHECK(std::string(gp2_character(13)).empty());
-  CHECK(std::string(gp2_kart(2)) == "Enhanced");
-  CHECK(std::string(gp2_kart(3)).empty());
-  CHECK(std::string(gp2_engine(1)) == "100cc");
-  CHECK(std::string(gp2_engine(2)) == "150cc");
-  CHECK(std::string(gp2_engine(0)).empty());
+  CHECK(board("gp2") == &kGp2);
+  CHECK(board("GGPE02") == &kGp2);
+  CHECK(board("gp3") == nullptr);
+  CHECK(std::string(course(kGp2, 0)) == "Mario Highway");
+  CHECK(std::string(cup(kGp2, 0)) == "Mario Cup");
+  CHECK(std::string(course(kGp2, 9)) == "Castle Wall");  // Bowser Cup's second
+  CHECK(std::string(course(kGp2, 12)) == "Yoshi Park 1");
+  CHECK(std::string(course(kGp2, 15)) == "Waluigi Stadium");
+  CHECK(std::string(cup(kGp2, 15)) == "Waluigi Cup");
+  CHECK(std::string(course(kGp2, 16)).empty());
+  CHECK(std::string(course(kGp2, -1)).empty());
+  CHECK(std::string(character(kGp2, 0)) == "Mario");
+  CHECK(std::string(character(kGp2, 12)) == "Mametchi");
+  CHECK(std::string(character(kGp2, 13)).empty());
+  CHECK(std::string(kart(kGp2, 2)) == "Enhanced");
+  CHECK(std::string(kart(kGp2, 3)).empty());
+  CHECK(std::string(engine(kGp2, 1)) == "100cc");
+  CHECK(std::string(engine(kGp2, 2)) == "150cc");
+  CHECK(std::string(engine(kGp2, 0)).empty());
+}
+
+TEST_CASE("rankings: GP 1 has six cups, eleven characters, 50cc and 150cc, and no karts") {
+  using namespace launcher::rankings;
+  CHECK(board("gp1") == &kGp1);
+  CHECK(board("GGPE01") == &kGp1);
+  CHECK(std::string(course(kGp1, 0)) == "Mario Highway");
+  CHECK(std::string(course(kGp1, 11)) == "Rainbow Downhill");
+  CHECK(std::string(cup(kGp1, 11)) == "Rainbow Cup");
+  CHECK(std::string(course(kGp1, 12)).empty());  // GP 2's Yoshi Cup
+  CHECK(std::string(character(kGp1, 10)) == "Blinky");
+  CHECK(std::string(character(kGp1, 11)).empty());  // GP 2's Waluigi
+  CHECK(std::string(kart(kGp1, 0)).empty());
+  CHECK(std::string(engine(kGp1, 0)) == "50cc");
+  CHECK(std::string(engine(kGp1, 1)) == "150cc");
+  CHECK(std::string(engine(kGp1, 2)).empty());
 }
 
 TEST_CASE("rankings: times as the game shows them") {

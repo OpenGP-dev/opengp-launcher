@@ -133,6 +133,18 @@ void Controls::setDeadzone(double v) {
   input_->set_deadzone(kind(), static_cast<float>(v));
   save();
 }
+double Controls::wheelRotation() const { return input_ ? input_->wheel_rotation() : 900.0; }
+void Controls::setWheelRotation(double v) {
+  if (!editable()) return;
+  input_->set_wheel_rotation(static_cast<float>(v));
+  save();
+}
+double Controls::wheelRange() const { return input_ ? input_->wheel_range() : 900.0; }
+void Controls::setWheelRange(double v) {
+  if (!editable()) return;
+  input_->set_wheel_range(static_cast<float>(v));
+  save();
+}
 bool Controls::backgroundInput() const { return input_ && input_->background_input(); }
 void Controls::setBackgroundInput(bool v) {
   if (!editable()) return;

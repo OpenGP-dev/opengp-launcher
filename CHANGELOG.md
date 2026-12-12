@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+With OpenGP's next release: GP 1 on the Internet Ranking, wheels' steering range, and CHD disc images.
+
+- **Rankings** (GP 1): GP 1's page has a Rankings tab too, with its Time Attack times at 50cc and
+  150cc on its twelve courses. GP 1's passwords don't say which kart, so its boards have no Kart
+  column. **Website** opens the same game's board on OpenGP's site.
+- **Settings > Controls**: for wheels and other controllers, **Wheel rotation** (how far your wheel
+  turns, as its driver sets it) and **Steering range** (how far you turn it for full lock; arcade
+  wheels turn about 270°), as in the game's menu.
+- **Disc images**: CHDs (`chdman createdvd`) can be added, are found in the ISO folder, and are
+  checked against the known good dumps as the disc they hold.
+- **Disc images**: an image of another release of a game says which release it is, when it was
+  built and its main.dol's SHA-1, as OpenGP's installer does; dumps whose header has a placeholder
+  ID (RELSAB) are known by their executable.
+- **Settings > Game**: **Ghost** says the staff ghost races at 150cc in GP 2 and 50cc in GP 1.
+- OpenGP (the `external/OpenGP` submodule) is updated to its next release's work so far.
+
 ## 1.1.0 (2026-12-06)
 
 With OpenGP 1.1.0: a **Rankings** tab for GP 2's Internet Ranking, and Settings that match the game's menu.
