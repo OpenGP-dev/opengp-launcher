@@ -107,7 +107,7 @@ unpacked into `<home>/update/`, which goes once the new launcher has started.
 | | |
 |---|---|
 | `src/core/` | plain C++ on OpenGP's libraries, tested in `tests/`: finding OpenGP (`home`), the games' states (`library`), disc images against the known good dumps (`dump_check`), running a game (`game_process`), building a source tree's games (`source_build`), pictures from TPL textures (`art`), cards and backups (`user_data`), the news feed (`news`), updating a package (`update`), the launcher's settings (`prefs`), the Internet Ranking's names and times (`rankings`), keys as SDL scancodes (`scancodes`) |
-| `src/qt/` | what QML sees: `Launcher` (games, play, build, add image), `GameSettings`, `Controls`, `UserData`, `News`, `Updater`, `Rankings`, `Online`, and the pictures (`art_maker`) |
+| `src/qt/` | what QML sees: `Launcher` (games, play, build, add image), what is running and the one place it is started (`game_run`), `GameSettings`, `Controls`, `UserData`, `News`, `Updater`, `Rankings`, `Online`, and the pictures (`art_maker`) |
 | `src/qml/` | the interface (Qt Quick) |
 
 Things it takes care of:
