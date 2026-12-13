@@ -9,21 +9,19 @@
 #include <QUrl>
 #include <QtQmlIntegration>
 #include <atomic>
-#include <memory>
 #include <set>
 #include <thread>
 #include <vector>
 
-#include "core/dump_check.h"
 #include "core/home.h"
 #include "core/library.h"
 #include "core/prefs.h"
+#include "qt/game_build.h"
 #include "qt/game_list.h"
 #include "qt/game_run.h"
+#include "qt/image_verifier.h"
 
-class QFile;
 class QJSEngine;
-class QProcess;
 class QQmlEngine;
 
 namespace launcher {
@@ -50,7 +48,6 @@ class Launcher : public QObject {
   Q_PROPERTY(QString progressText READ progressText NOTIFY progressChanged)
   Q_PROPERTY(bool stopping READ stopping NOTIFY progressChanged)  // Stop was pressed: the build is ending
   Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-  Q_PROPERTY(QStringList buildLog READ buildLog NOTIFY progressChanged)
   Q_PROPERTY(QString runningId READ runningId NOTIFY runningChanged)
   Q_PROPERTY(QString verifyingId READ verifyingId NOTIFY verifyChanged)
   Q_PROPERTY(double verifyProgress READ verifyProgress NOTIFY verifyChanged)
@@ -93,14 +90,13 @@ class Launcher : public QObject {
   QString launcherVersion() const;
   QString openGPVersion() const;
   bool checking() const { return checking_; }
-  QString buildingId() const { return building_id_; }
-  QString progressText() const { return progress_text_; }
-  bool stopping() const { return cancel_ && !building_id_.isEmpty(); }
-  double progress() const { return progress_; }
-  QStringList buildLog() const { return build_log_; }
+  QString buildingId() const { return build_.id(); }
+  QString progressText() const { return build_.text(); }
+  bool stopping() const { return build_.stopping(); }
+  double progress() const { return build_.progress(); }
   QString runningId() const { return run_.game(); }
-  QString verifyingId() const { return verifying_id_; }
-  double verifyProgress() const { return verify_progress_; }
+  QString verifyingId() const { return verifier_.id(); }
+  double verifyProgress() const { return verifier_.progress(); }
   int onLaunch() const { return static_cast<int>(prefs_.on_launch); }
   void setOnLaunch(int value);
 
@@ -138,17 +134,11 @@ class Launcher : public QObject {
   void set_image_error(int row, const QString& error);
   // `started`: when the game was started.
   void game_ended(const QString& id, const GameProcess::Result& result, fs::file_time_type started);
-  void finish_build(bool ok, const QString& error);
-  // A source tree's games, built with CMake (see core/source_build.h).
-  void build_from_source(const Game& game, const QString& image);
-  void next_cmake_step();
-  void cmake_output();
-  void build_line(const QString& line);
+  void build_finished(const QString& id, GameBuild::Result result, const QString& error);
   // Disc images are checked one at a time, in the background, when there is
   // no check of them yet (prefs_.image_checks).
   void verify_next();
-  void finish_verify(const QString& id, const std::string& image, bool ok, const DumpCheck& check,
-                     const std::string& error, std::int64_t size, std::int64_t modified);
+  void image_verified(const ImageVerifier::Outcome& outcome);
   const ImageCheck* current_check(const QString& id, const QString& image) const;
   int row_of(const QString& id) const;
 
@@ -160,22 +150,16 @@ class Launcher : public QObject {
   Prefs prefs_;
   GameRun run_{home_};
   GameList games_;
+  GameBuild build_{home_};
+  ImageVerifier verifier_;
   int current_ = 0;
   bool checking_ = false;
   int generation_ = 0;
-  std::thread check_thread_, build_thread_, art_thread_, verify_thread_;
-  std::atomic<bool> cancel_{false}, stop_verify_{false};
+  std::thread check_thread_, art_thread_;
+  std::atomic<bool> closing_{false};  // the launcher is closing: no more pictures
   bool art_running_ = false, check_again_ = false;
-  QString building_id_, progress_text_, verifying_id_;
-  double verify_progress_ = 0;
   std::set<std::string> verify_failed_;  // images that could not be read: not again until asked
   std::set<std::string> art_failed_;     // images no pictures could be made from: not again until one is added
-  double progress_ = -1;
-  QStringList build_log_;
-  std::vector<std::vector<std::string>> cmake_steps_;  // the CMake commands still to run
-  QProcess* cmake_ = nullptr;                          // the one running
-  QFile* cmake_log_ = nullptr;                         // what they print: build/<preset>/launcher-build.log
-  QString cmake_partial_, cmake_error_;                // a line not finished yet; the first error
 };
 
 }  // namespace launcher
