@@ -43,7 +43,7 @@ class ArcadeGdx : public QObject {
   QString program() const { return program_; }
   QString version() const { return version_; }
   QString problem() const { return problem_; }
-  bool running() const { return running_; }
+  bool running() const;
 
   // The player picked its program: check it, and keep it if it's Arcade GDX.
   Q_INVOKABLE void choose(const QUrl& file);
@@ -54,8 +54,6 @@ class ArcadeGdx : public QObject {
  signals:
   void changed();
   void message(const QString& text, bool error);
-  void started(bool playing);  // the launcher lets go of the controllers
-  void ended();
 
  private:
   // Asks `path` its version. Keeps it (and saves the preference) if it
@@ -69,7 +67,6 @@ class ArcadeGdx : public QObject {
   Launcher& launcher_;
   int state_ = None;
   QString program_, version_, problem_;
-  bool running_ = false;
   QProcess* check_ = nullptr;  // the --version being asked
 };
 

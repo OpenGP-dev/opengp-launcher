@@ -19,6 +19,7 @@
 #include "core/library.h"
 #include "core/prefs.h"
 #include "qt/game_list.h"
+#include "qt/game_run.h"
 
 class QFile;
 class QJSEngine;
@@ -76,6 +77,7 @@ class Launcher : public QObject {
   const Home& home() const { return home_; }
   Prefs& prefs() { return prefs_; }
   void save_prefs();
+  GameRun& run() { return run_; }  // what is running: a game, or Arcade GDX
 
   GameList* games() { return &games_; }
   int currentIndex() const { return current_; }
@@ -96,7 +98,7 @@ class Launcher : public QObject {
   bool stopping() const { return cancel_ && !building_id_.isEmpty(); }
   double progress() const { return progress_; }
   QStringList buildLog() const { return build_log_; }
-  QString runningId() const { return running_id_; }
+  QString runningId() const { return run_.game(); }
   QString verifyingId() const { return verifying_id_; }
   double verifyProgress() const { return verify_progress_; }
   int onLaunch() const { return static_cast<int>(prefs_.on_launch); }
@@ -126,8 +128,6 @@ class Launcher : public QObject {
   void verifyChanged();
   void prefsChanged();
   void message(const QString& text, bool error);
-  void gameStarting(const QString& id);  // before it starts: let go of the controllers
-  void gameEnded(const QString& id);     // settings may have changed
   void minimizeRequested();
   void raiseRequested();  // something went wrong in a game: show the window
   void quitRequested();
@@ -136,11 +136,8 @@ class Launcher : public QObject {
   void apply_statuses(int generation, const std::vector<GameStatus>& statuses, const QStringList& skipped);
   void make_missing_art();
   void set_image_error(int row, const QString& error);
-  void game_ended(const QString& id, int exit_code, bool crashed);
-  // A game started elsewhere (its shortcut, an earlier launcher) counts as
-  // running too, while it holds its lock: the launcher's changes to its
-  // settings and cards would be undone when it saves.
-  void check_running_elsewhere();
+  // `started`: when the game was started.
+  void game_ended(const QString& id, const GameProcess::Result& result, fs::file_time_type started);
   void finish_build(bool ok, const QString& error);
   // A source tree's games, built with CMake (see core/source_build.h).
   void build_from_source(const Game& game, const QString& image);
@@ -160,8 +157,8 @@ class Launcher : public QObject {
   QString home_error_, prefs_path_;
   QString home_error_title_;
   QStringList skipped_images_;
-  fs::file_time_type started_{};  // when the running game was started
   Prefs prefs_;
+  GameRun run_{home_};
   GameList games_;
   int current_ = 0;
   bool checking_ = false;
@@ -169,9 +166,7 @@ class Launcher : public QObject {
   std::thread check_thread_, build_thread_, art_thread_, verify_thread_;
   std::atomic<bool> cancel_{false}, stop_verify_{false};
   bool art_running_ = false, check_again_ = false;
-  QString building_id_, progress_text_, running_id_, verifying_id_;
-  bool running_elsewhere_ = false;  // running_id_ is a game the launcher did not start
-  bool lock_was_free_ = false;      // and its lock was free at the last look
+  QString building_id_, progress_text_, verifying_id_;
   double verify_progress_ = 0;
   std::set<std::string> verify_failed_;  // images that could not be read: not again until asked
   std::set<std::string> art_failed_;     // images no pictures could be made from: not again until one is added

@@ -204,22 +204,19 @@ int main(int argc, char** argv) {
     });
   }
 
-  // A running game has the controllers and the settings files.
-  QObject::connect(&launcher, &Launcher::gameStarting, [&] {
-    controls.suspend();
-    settings.set_locked(true);
-    online.suspend();
+  // What runs has the controllers (a game, or Arcade GDX).
+  GameRun& run = launcher.run();
+  QObject::connect(&run, &GameRun::runningChanged, [&] {
+    if (run.running()) controls.suspend();
+    else controls.resume();
   });
-  QObject::connect(&launcher, &Launcher::gameEnded, [&] {
-    if (!arcade_gdx.running()) controls.resume();
-    settings.set_locked(false);
-    online.resume();
-    user_data.refresh();
-  });
-  // So does Arcade GDX (which leaves OpenGP's settings and saves alone).
-  QObject::connect(&arcade_gdx, &ArcadeGdx::started, [&] { controls.suspend(); });
-  QObject::connect(&arcade_gdx, &ArcadeGdx::ended, [&] {
-    if (launcher.runningId().isEmpty()) controls.resume();
+  // A game has the settings files and the sign-in too. Arcade GDX leaves
+  // OpenGP's alone.
+  QObject::connect(&run, &GameRun::gameChanged, [&] {
+    const bool playing = !run.game().isEmpty();
+    settings.set_locked(playing);
+    if (playing) online.suspend();
+    else online.resume();
   });
   QObject::connect(&launcher, &Launcher::quitRequested, &app, &QCoreApplication::quit, Qt::QueuedConnection);
 

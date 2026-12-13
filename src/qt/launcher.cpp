@@ -7,11 +7,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QPointer>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QQmlEngine>
-#include <QTimer>
 
 #ifndef _WIN32
 #include <signal.h>
@@ -19,7 +17,6 @@
 #endif
 
 #include "core/game_end.h"
-#include "core/game_process.h"
 #include "core/source_build.h"
 #include "core/user_data.h"
 #include "qt/art_maker.h"
@@ -31,18 +28,6 @@ namespace {
 QString qs(const std::string& s) { return QString::fromStdString(s); }
 QString qs(const fs::path& p) { return QString::fromStdString(utf8(p)); }
 
-// Runs `fn` on the UI thread later, if `target` still exists then. For
-// threads that may outlive the launcher's objects (a game's).
-template <typename Fn>
-void post(QObject* target, Fn fn) {
-  QPointer<QObject> guard(target);
-  if (QCoreApplication* app = QCoreApplication::instance())
-    QMetaObject::invokeMethod(app, [guard, fn = std::move(fn)] {
-      if (guard) fn();
-    }, Qt::QueuedConnection);
-}
-
-// The last line a game printed, for when it stops with an error.
 // The CMake to build a source tree's games with: the one the launcher was
 // built with, else one on PATH.
 QString cmake_program() {
@@ -103,15 +88,12 @@ Launcher::Launcher(Home home, QString home_error, QString prefs_path, QObject* p
   }
   games_.reset(std::move(entries));
   current_ = std::max(0, row_of(qs(prefs_.game)));
+  connect(&run_, &GameRun::gameChanged, this, &Launcher::runningChanged);
+  connect(&run_, &GameRun::launched, this, [this] {
+    if (prefs_.on_launch == OnLaunch::Minimize) emit minimizeRequested();
+    else if (prefs_.on_launch == OnLaunch::Close) emit quitRequested();
+  });
   refresh();
-  if (!home_.games.empty()) {
-    auto* timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, &Launcher::check_running_elsewhere);
-    timer->start(1000);
-    // The first look once the event loop runs, when the settings and
-    // controls are listening.
-    QMetaObject::invokeMethod(this, &Launcher::check_running_elsewhere, Qt::QueuedConnection);
-  }
 }
 
 Launcher::~Launcher() {
@@ -257,77 +239,36 @@ void Launcher::make_missing_art() {
 // ---- Playing ----
 
 void Launcher::play(int index, bool testMenu, bool gameLog) {
-  if (index < 0 || index >= games_.rowCount() || !running_id_.isEmpty() || !building_id_.isEmpty()) return;
+  if (index < 0 || index >= games_.rowCount() || !building_id_.isEmpty()) return;
   const GameList::Entry& e = games_.at(index);
   const Game* game = home_.game(e.id.toStdString());
   if (!game) return;
+  GameRun::Program program;
+  program.id = e.id;
+  program.name = e.title;
+  program.exe = utf8(game->exe);
   // --status 0: no status reports in the log, so that its last line says why
   // a game stopped.
-  std::vector<std::string> args = {"--user-dir", utf8(home_.user_dir), "--status", "0"};
-  if (testMenu) args.push_back("--test-menu");
-  if (gameLog) args.push_back("--game-log");
-
-  emit gameStarting(e.id);
-  started_ = fs::file_time_type::clock::now();
-  const fs::path log = next_log(home_.user_dir, e.id.toStdString());
-  auto process = std::make_shared<GameProcess>();
-  std::string error;
-  if (!process->start(utf8(game->exe), args, utf8(log), &error)) {
-    emit message(qs(error), true);
-    emit gameEnded(e.id);
-    return;
-  }
-  running_id_ = e.id;
-  emit runningChanged();
-  std::thread([this, process, id = e.id] {
-    const GameProcess::Result r = process->wait();
-    post(this, [this, id, r] { game_ended(id, r.exit_code, r.crashed); });
-  }).detach();
-
-  if (prefs_.on_launch == OnLaunch::Minimize) emit minimizeRequested();
-  else if (prefs_.on_launch == OnLaunch::Close) emit quitRequested();
+  program.args = {"--user-dir", utf8(home_.user_dir), "--status", "0"};
+  if (testMenu) program.args.push_back("--test-menu");
+  if (gameLog) program.args.push_back("--game-log");
+  const fs::file_time_type started = fs::file_time_type::clock::now();
+  QString error;
+  if (!run_.start(program, this, [this, id = e.id, started](const GameProcess::Result& r) { game_ended(id, r, started); },
+                  &error))
+    emit message(error, true);
 }
 
-void Launcher::game_ended(const QString& id, int exit_code, bool crashed) {
-  running_id_.clear();
-  emit runningChanged();
-  emit gameEnded(id);
+void Launcher::game_ended(const QString& id, const GameProcess::Result& result, fs::file_time_type started) {
   const int row = row_of(id);
   const QString title = row >= 0 ? games_.at(row).title : id;
   // Why it could not start, a crash or a hang (and where the report is), and
   // what the game could no longer show in its window.
-  const GameEnd end =
-      game_end(title.toStdString(), exit_code, crashed, log_path(home_.user_dir, id.toStdString()), home_.user_dir, started_);
+  const GameEnd end = game_end(title.toStdString(), result.exit_code, result.crashed,
+                               log_path(home_.user_dir, id.toStdString()), home_.user_dir, started);
   if (end.error) {
     emit raiseRequested();  // with "On launch: Minimize", the launcher is out of sight
     emit message(qs(end.text), true);
-  }
-}
-
-void Launcher::check_running_elsewhere() {
-  if (!running_id_.isEmpty() && !running_elsewhere_) return;  // the launcher's own: it sees that end
-  QString id;
-  for (const Game& g : home_.games)
-    if (id.isEmpty() && game_running(home_.user_dir, g.info.id)) id = qs(g.info.id);
-  // A game restarting itself (its test menu) lets go of its lock for a moment:
-  // it has ended only when its lock is free at two looks in a row.
-  if (!running_id_.isEmpty() && id.isEmpty() && !lock_was_free_) {
-    lock_was_free_ = true;
-    return;
-  }
-  lock_was_free_ = false;
-  if (id == running_id_) return;
-  if (!running_id_.isEmpty()) {
-    const QString ended = std::exchange(running_id_, QString());
-    running_elsewhere_ = false;
-    emit runningChanged();
-    emit gameEnded(ended);
-  }
-  if (!id.isEmpty()) {
-    emit gameStarting(id);
-    running_id_ = id;
-    running_elsewhere_ = true;
-    emit runningChanged();
   }
 }
 
@@ -369,7 +310,7 @@ void Launcher::set_image_error(int row, const QString& error) {
 void Launcher::build(int index) {
   if (index < 0 || index >= games_.rowCount() || !building_id_.isEmpty()) return;
   const GameList::Entry& e = games_.at(index);
-  if (e.image.isEmpty() || running_id_ == e.id) return;
+  if (e.image.isEmpty() || run_.game() == e.id) return;
   const Game* game = home_.game(e.id.toStdString());
   if (!game) return;
   if (build_thread_.joinable()) build_thread_.join();
@@ -559,7 +500,7 @@ void Launcher::build_line(const QString& line) {
 void Launcher::removeBuild(int index) {
   if (!home_.package || index < 0 || index >= games_.rowCount()) return;
   const GameList::Entry& e = games_.at(index);
-  if (running_id_ == e.id || building_id_ == e.id) return;
+  if (run_.game() == e.id || building_id_ == e.id) return;
   if (!QFile::remove(e.exe)) {
     emit message(QStringLiteral("Could not remove ") + QDir::toNativeSeparators(e.exe), true);
     return;

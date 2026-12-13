@@ -70,6 +70,7 @@ qt_add_qml_module(opengp_launcher
   SOURCES
     qt/launcher.cpp qt/launcher.h
     qt/game_list.cpp qt/game_list.h
+    qt/game_run.cpp qt/game_run.h
     qt/game_settings.cpp qt/game_settings.h
     qt/controls.cpp qt/controls.h
     qt/user_data_model.cpp qt/user_data_model.h

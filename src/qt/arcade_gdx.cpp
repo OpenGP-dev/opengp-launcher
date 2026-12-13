@@ -2,19 +2,13 @@
 
 #include "qt/arcade_gdx.h"
 
-#include <QCoreApplication>
 #include <QFileInfo>
-#include <QPointer>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QQmlEngine>
 #include <QTimer>
-#include <memory>
-#include <thread>
 
 #include "core/arcade_gdx.h"
-#include "core/game_process.h"
-#include "core/user_data.h"
 #include "qt/launcher.h"
 
 namespace launcher {
@@ -22,24 +16,15 @@ namespace launcher {
 namespace {
 
 constexpr int kCheckTimeoutMs = 60000;  // an AppImage mounts itself first
-const char* const kLogId = "arcade-gdx";  // user/logs/arcade-gdx.log
+const QLatin1String kLogId("arcade-gdx");  // user/logs/arcade-gdx.log
 
 QString qs(const std::string& s) { return QString::fromStdString(s); }
-
-// Runs `fn` on the UI thread later, if `target` still exists then.
-template <typename Fn>
-void post(QObject* target, Fn fn) {
-  QPointer<QObject> guard(target);
-  if (QCoreApplication* app = QCoreApplication::instance())
-    QMetaObject::invokeMethod(app, [guard, fn = std::move(fn)] {
-      if (guard) fn();
-    }, Qt::QueuedConnection);
-}
 
 }  // namespace
 
 ArcadeGdx::ArcadeGdx(Launcher& launcher, QObject* parent) : QObject(parent), launcher_(launcher) {
   instance_ = this;
+  connect(&launcher_.run(), &GameRun::runningChanged, this, &ArcadeGdx::changed);
   // The copy the player picked before: still there, and still Arcade GDX?
   if (const QString saved = qs(launcher_.prefs().arcade_gdx); !saved.isEmpty()) {
     program_ = saved;
@@ -67,13 +52,15 @@ void ArcadeGdx::set_state(State state, const QString& problem) {
   emit changed();
 }
 
+bool ArcadeGdx::running() const { return launcher_.run().started_here(kLogId); }
+
 void ArcadeGdx::choose(const QUrl& file) {
-  if (running_) return;
+  if (running()) return;
   check(file.isLocalFile() ? file.toLocalFile() : file.toString(), true);
 }
 
 void ArcadeGdx::forget() {
-  if (running_) return;
+  if (running()) return;
   if (check_) {
     check_->disconnect(this);
     check_->kill();
@@ -186,44 +173,25 @@ void ArcadeGdx::play() { run(true); }
 void ArcadeGdx::configure() { run(false); }
 
 void ArcadeGdx::run(bool playing) {
-  if (state_ != Ready || running_) return;
-  if (!launcher_.runningId().isEmpty()) {
-    emit message(QStringLiteral("Close the game that's running first."), true);
-    return;
-  }
-  const fs::path log = next_log(launcher_.home().user_dir, kLogId);
-  auto process = std::make_shared<GameProcess>();
-  std::string error;
-  emit started(playing);
-  if (!process->start(program_.toStdString(),
-                      arcade_gdx_args(playing ? ArcadeGdxAction::Play : ArcadeGdxAction::Config), utf8(log), &error,
-                      arcade_gdx_unset_env())) {
-    emit ended();
-    emit message(qs(error), true);
-    return;
-  }
-  running_ = true;
-  emit changed();
-  std::thread([this, process] {
-    const GameProcess::Result r = process->wait();
-    post(this, [this, r] {
-      running_ = false;
-      emit changed();
-      emit ended();
-      if (r.crashed || r.exit_code != 0) {
-        emit message(QStringLiteral("Arcade GDX stopped with an error (exit code %1). What it printed is in "
-                                    "logs/%2.log, in OpenGP's user folder.")
-                         .arg(r.exit_code)
-                         .arg(QLatin1String(kLogId)),
-                     true);
-      }
-    });
-  }).detach();
-
-  if (playing) {
-    if (launcher_.prefs().on_launch == OnLaunch::Minimize) emit launcher_.minimizeRequested();
-    else if (launcher_.prefs().on_launch == OnLaunch::Close) emit launcher_.quitRequested();
-  }
+  if (state_ != Ready) return;
+  GameRun::Program program;
+  program.id = kLogId;
+  program.name = QStringLiteral("Arcade GDX");
+  program.exe = program_.toStdString();
+  program.args = arcade_gdx_args(playing ? ArcadeGdxAction::Play : ArcadeGdxAction::Config);
+  program.unset_env = arcade_gdx_unset_env();
+  program.game = false;         // it leaves OpenGP's settings, saves and sign-in alone
+  program.on_launch = playing;  // its setup window comes and goes
+  QString error;
+  const bool started = launcher_.run().start(program, this, [this](const GameProcess::Result& r) {
+    if (!r.crashed && r.exit_code == 0) return;
+    emit message(QStringLiteral("Arcade GDX stopped with an error (exit code %1). What it printed is in "
+                                "logs/%2.log, in OpenGP's user folder.")
+                     .arg(r.exit_code)
+                     .arg(kLogId),
+                 true);
+  }, &error);
+  if (!started) emit message(error, true);
 }
 
 }  // namespace launcher
