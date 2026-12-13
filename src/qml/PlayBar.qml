@@ -12,11 +12,8 @@ Rectangle {
     property var game: ({})
     signal addImage()
 
-    readonly property int gameState: game.gameState === undefined ? Launcher.Checking : game.gameState
-    readonly property bool building: Launcher.buildingId.length > 0 && Launcher.buildingId === game.gameId
-    readonly property bool buildingOther: Launcher.buildingId.length > 0 && !building
-    readonly property bool running: Launcher.runningId.length > 0
-    readonly property bool runningThis: running && Launcher.runningId === game.gameId
+    readonly property int activity: game.activity === undefined ? Launcher.Checking : game.activity
+    readonly property bool building: activity === Launcher.Building || activity === Launcher.Stopping
 
     implicitHeight: 108
     color: Theme.asphaltDeep
@@ -55,8 +52,7 @@ Rectangle {
                 width: 232
                 height: 60
                 index: Launcher.currentIndex
-                gameId: bar.game.gameId || ""
-                gameState: bar.gameState
+                activity: bar.activity
                 joined: options.visible
                 onAddImage: bar.addImage()
             }
@@ -64,7 +60,7 @@ Rectangle {
                 id: options
                 width: 40
                 height: 60
-                visible: bar.gameState === Launcher.Ready && !bar.running && !bar.building
+                visible: bar.activity === Launcher.Ready && !Launcher.busy
                 hoverEnabled: true
                 onClicked: runMenu.open()
                 contentItem: Item {
@@ -165,7 +161,7 @@ Rectangle {
         // Beside the progress, not under it: the bar has room for three lines.
         PillButton {
             visible: bar.building
-            enabled: !Launcher.stopping
+            enabled: bar.activity !== Launcher.Stopping
             text: "Stop"
             onClicked: Launcher.cancelBuild()
         }
@@ -195,13 +191,15 @@ Rectangle {
 
     function statusTitle() {
         if (building) return "Building " + game.title
-        if (runningThis) return "Playing " + game.title
+        if (activity === Launcher.Playing) return "Playing " + game.title
         return game.title || ""
     }
     function statusText() {
-        if (runningThis) return "Close the game to change its settings here. Until then, use its own menu (Esc)."
-        if (running) return "Another game is running. Close it to play this one."
-        switch (gameState) {
+        if (activity === Launcher.Playing)
+            return "Close the game to change its settings here. Until then, use its own menu (Esc)."
+        if (Launcher.runningId.length > 0) return "Another game is running. Close it to play this one."
+        if (ArcadeGdx.running) return "Arcade GDX is running. Close it to play this one."
+        switch (activity) {
         case Launcher.Checking: return "Looking for the disc image and the game"
         case Launcher.NoImage:
             return game.imageNote || "OpenGP plays your own disc image of the game (.iso, .gcm or .chd). Add it here, or put it in the ISO folder next to OpenGP."

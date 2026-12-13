@@ -22,6 +22,7 @@ QVariant GameList::data(const QModelIndex& index, int role) const {
     case TitleRole: return e.title;
     case ShortTitleRole: return e.shortTitle;
     case StateRole: return e.state;
+    case ActivityRole: return e.activity;
     case ImageRole: return e.image;
     case ExeRole: return e.exe;
     case LogoRole: return file_url(e.logo);
@@ -42,7 +43,7 @@ QVariant GameList::data(const QModelIndex& index, int role) const {
 
 QHash<int, QByteArray> GameList::roleNames() const {
   return {{IdRole, "gameId"},   {TitleRole, "title"},  {ShortTitleRole, "shortTitle"},
-          {StateRole, "gameState"}, {ImageRole, "image"},  {ExeRole, "exe"},
+          {StateRole, "gameState"}, {ActivityRole, "activity"}, {ImageRole, "image"},  {ExeRole, "exe"},
           {LogoRole, "logo"},   {TileRole, "tile"},    {HeroesRole, "heroes"},
           {DumpCheckRole, "dumpCheck"}, {DumpNameRole, "dumpName"}, {DumpNoteRole, "dumpNote"},
           {ImageErrorRole, "imageError"}, {ImageNoteRole, "imageNote"}};

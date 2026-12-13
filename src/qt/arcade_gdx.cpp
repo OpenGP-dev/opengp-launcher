@@ -161,7 +161,7 @@ void ArcadeGdx::finish_check(const QString& path, bool keep_old, bool ran, const
                           : QStringLiteral("Can't use ") + name + QStringLiteral(": ") + output + QStringLiteral(".");
   if (keep_old) {
     emit changed();  // the old one, as it was
-    emit message(why, true);
+    emit launcher_.message(why, true);
     return;
   }
   program_ = path;
@@ -182,16 +182,14 @@ void ArcadeGdx::run(bool playing) {
   program.unset_env = arcade_gdx_unset_env();
   program.game = false;         // it leaves OpenGP's settings, saves and sign-in alone
   program.on_launch = playing;  // its setup window comes and goes
-  QString error;
-  const bool started = launcher_.run().start(program, this, [this](const GameProcess::Result& r) {
+  launcher_.start(program, this, [this](const GameProcess::Result& r) {
     if (!r.crashed && r.exit_code == 0) return;
-    emit message(QStringLiteral("Arcade GDX stopped with an error (exit code %1). What it printed is in "
-                                "logs/%2.log, in OpenGP's user folder.")
-                     .arg(r.exit_code)
-                     .arg(kLogId),
-                 true);
-  }, &error);
-  if (!started) emit message(error, true);
+    emit launcher_.message(QStringLiteral("Arcade GDX stopped with an error (exit code %1). What it printed is in "
+                                          "logs/%2.log, in OpenGP's user folder.")
+                               .arg(r.exit_code)
+                               .arg(kLogId),
+                           true);
+  });
 }
 
 }  // namespace launcher

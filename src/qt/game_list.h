@@ -21,7 +21,8 @@ class GameList : public QAbstractListModel {
     IdRole = Qt::UserRole + 1,
     TitleRole,
     ShortTitleRole,
-    StateRole,  // Launcher.State
+    StateRole,     // how the game was found: Launcher.State, up to Checking
+    ActivityRole,  // that, or what is being done with it: Launcher.State
     ImageRole,
     ExeRole,
     LogoRole,   // file URLs, "" if none
@@ -37,6 +38,7 @@ class GameList : public QAbstractListModel {
   struct Entry {
     QString id, title, shortTitle, exe, image;
     int state = 0;
+    int activity = 0;
     QString logo, tile;
     QStringList heroes;
     int dump_check = -1;  // Launcher::DumpState; -1 (NotChecked) until it is

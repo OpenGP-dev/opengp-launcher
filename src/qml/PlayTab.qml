@@ -153,7 +153,7 @@ Item {
                     spacing: 8
                     PillButton {
                         text: tab.game.image ? "Change" : "Add disc image"
-                        enabled: Launcher.runningId.length === 0 && Launcher.buildingId.length === 0
+                        enabled: !Launcher.busy
                         onClicked: tab.addImage()
                     }
                     PillButton {
@@ -204,7 +204,7 @@ Item {
                     PillButton {
                         text: "Rebuild"
                         visible: tab.game.gameState === Launcher.Ready
-                        enabled: Launcher.runningId.length === 0 && Launcher.buildingId.length === 0
+                        enabled: !Launcher.busy
                         onClicked: confirm.ask("Build " + tab.game.title + " again?",
                                                Launcher.isPackage ? "OpenGP builds the game from your disc image again. It takes a few minutes."
                                                                   : "CMake builds the game from this source tree again, with your disc image.",
@@ -213,7 +213,7 @@ Item {
                     PillButton {
                         text: "Uninstall"
                         visible: Launcher.isPackage && (tab.game.gameState === Launcher.Ready || tab.game.gameState === Launcher.OutOfDate)
-                        enabled: Launcher.runningId.length === 0 && Launcher.buildingId.length === 0
+                        enabled: !Launcher.busy
                         onClicked: confirm.ask("Uninstall " + tab.game.title + "?",
                                                "This removes the built game. Your disc image, settings, cards and records stay.",
                                                "Uninstall", true, () => Launcher.removeBuild(Launcher.currentIndex))

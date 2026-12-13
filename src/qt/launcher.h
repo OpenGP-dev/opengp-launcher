@@ -49,21 +49,23 @@ class Launcher : public QObject {
   Q_PROPERTY(bool stopping READ stopping NOTIFY progressChanged)  // Stop was pressed: the build is ending
   Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
   Q_PROPERTY(QString runningId READ runningId NOTIFY runningChanged)
+  // Something is going on that nothing else is started beside: a game or
+  // Arcade GDX runs, or a game is being built.
+  Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
   Q_PROPERTY(QString verifyingId READ verifyingId NOTIFY verifyChanged)
   Q_PROPERTY(double verifyProgress READ verifyProgress NOTIFY verifyChanged)
   Q_PROPERTY(int onLaunch READ onLaunch WRITE setOnLaunch NOTIFY prefsChanged)
 
  public:
-  enum State { NoImage, NotBuilt, OutOfDate, Ready, Checking };
+  // A game's gameState is how it was found: one of the first five. Its
+  // activity is that, unless it is being built or played: then one of the
+  // last three.
+  enum State { NoImage, NotBuilt, OutOfDate, Ready, Checking, Building, Stopping, Playing };
   Q_ENUM(State)
 
   // A disc image against the known good dumps (core/dump_check.h).
   enum DumpState { NotChecked = -1, DumpGood, DumpKnownBad, DumpUnknown };
   Q_ENUM(DumpState)
-
-  // OnLaunch values, for QML.
-  enum LaunchAction { KeepOpen, Minimize, Close };
-  Q_ENUM(LaunchAction)
 
   Launcher(Home home, QString home_error, QString prefs_path, QObject* parent = nullptr);
   ~Launcher() override;
@@ -74,7 +76,10 @@ class Launcher : public QObject {
   const Home& home() const { return home_; }
   Prefs& prefs() { return prefs_; }
   void save_prefs();
-  GameRun& run() { return run_; }  // what is running: a game, or Arcade GDX
+  const GameRun& run() const { return run_; }  // what is running: a game, or Arcade GDX
+  // Starts a program, unless the launcher is busy: then, or if it can't be
+  // started, the player is told why and this is false. `ended` as GameRun's.
+  bool start(const GameRun::Program& program, QObject* context, GameRun::Ended ended);
 
   GameList* games() { return &games_; }
   int currentIndex() const { return current_; }
@@ -95,6 +100,7 @@ class Launcher : public QObject {
   bool stopping() const { return build_.stopping(); }
   double progress() const { return build_.progress(); }
   QString runningId() const { return run_.game(); }
+  bool busy() const { return run_.running() || !build_.id().isEmpty(); }
   QString verifyingId() const { return verifier_.id(); }
   double verifyProgress() const { return verifier_.progress(); }
   int onLaunch() const { return static_cast<int>(prefs_.on_launch); }
@@ -111,7 +117,7 @@ class Launcher : public QObject {
   Q_INVOKABLE void removeBuild(int index);
   // Checks the game's disc image against the known good dumps again.
   Q_INVOKABLE void checkImage(int index);
-  // "home", "user", "screenshots", "logs", "cards", "backups" or "image" (shows the current game's disc image)
+  // "home", "user", "screenshots", "logs", "iso", "backups" or "image" (shows the current game's disc image)
   Q_INVOKABLE void openFolder(const QString& which);
   Q_INVOKABLE void openLink(const QString& url);
 
@@ -121,6 +127,7 @@ class Launcher : public QObject {
   void buildingChanged();
   void progressChanged();
   void runningChanged();
+  void busyChanged();
   void verifyChanged();
   void prefsChanged();
   void message(const QString& text, bool error);
@@ -132,6 +139,10 @@ class Launcher : public QObject {
   void apply_statuses(int generation, const std::vector<GameStatus>& statuses, const QStringList& skipped);
   void make_missing_art();
   void set_image_error(int row, const QString& error);
+  int activity_of(const GameList::Entry& entry) const;
+  // A game's entry changed: shown with its activity.
+  void update_game(int row, GameList::Entry entry);
+  void update_activities();  // a build or a game started or ended
   // `started`: when the game was started.
   void game_ended(const QString& id, const GameProcess::Result& result, fs::file_time_type started);
   void build_finished(const QString& id, GameBuild::Result result, const QString& error);

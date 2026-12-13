@@ -40,8 +40,8 @@ class GameBuild : public QObject {
   void stop();
 
  signals:
-  void changed();          // id()
-  void progressChanged();  // text(), progress() and stopping()
+  void changed();          // id() or stopping()
+  void progressChanged();  // text() or progress()
   // After changed(): how the build of `id` went, and why it failed.
   void finished(const QString& id, launcher::GameBuild::Result result, const QString& error);
 

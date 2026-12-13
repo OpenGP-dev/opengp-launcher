@@ -51,13 +51,10 @@ Item {
     component GameCard: Rectangle {
         id: card
         required property int index
-        required property string gameId
         required property string title
         required property string logo
-        required property int gameState
+        required property int activity
         required property string imageError
-        readonly property bool building: gameId.length > 0 && Launcher.buildingId === gameId
-        readonly property bool runningThis: gameId.length > 0 && Launcher.runningId === gameId
 
         Layout.fillWidth: true
         implicitHeight: 176
@@ -118,14 +115,13 @@ Item {
                     height: 44
                     font.pixelSize: 18
                     index: card.index
-                    gameId: card.gameId
-                    gameState: card.gameState
+                    activity: card.activity
                     onAddImage: home.addImage()
                 }
                 PillButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: card.building
-                    enabled: !Launcher.stopping
+                    visible: card.activity === Launcher.Building || card.activity === Launcher.Stopping
+                    enabled: card.activity !== Launcher.Stopping
                     text: "Stop"
                     onClicked: Launcher.cancelBuild()
                 }
@@ -133,10 +129,11 @@ Item {
         }
 
         function statusText() {
-            if (building && Launcher.stopping) return "Stopping"
-            if (building) return Launcher.progress >= 0 ? "Building: " + Math.round(Launcher.progress * 100) + "%" : "Building"
-            if (runningThis) return "Playing"
-            switch (gameState) {
+            switch (activity) {
+            case Launcher.Stopping: return "Stopping"
+            case Launcher.Building:
+                return Launcher.progress >= 0 ? "Building: " + Math.round(Launcher.progress * 100) + "%" : "Building"
+            case Launcher.Playing: return "Playing"
             case Launcher.Checking: return "Checking"
             case Launcher.NoImage: return imageError ? "That disc image can't be used" : "Needs its disc image"
             case Launcher.NotBuilt: return Launcher.isPackage ? "Not installed yet" : "Not built yet"

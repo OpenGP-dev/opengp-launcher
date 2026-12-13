@@ -44,14 +44,6 @@ ApplicationWindow {
         function onModelReset() { window.updateGame() }
     }
     Connections {
-        target: Online
-        function onMessage(text, problem) { toast.show(text, problem) }
-    }
-    Connections {
-        target: ArcadeGdx
-        function onMessage(text, error) { toast.show(text, error) }
-    }
-    Connections {
         target: Launcher
         function onCurrentChanged() { window.updateGame() }
         function onMessage(text, error) { toast.show(text, error) }
