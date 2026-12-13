@@ -169,6 +169,13 @@ void Launcher::setOnLaunch(int value) {
   emit prefsChanged();
 }
 
+void Launcher::setWelcomed(bool welcomed) {
+  if (welcomed == prefs_.welcomed) return;
+  prefs_.welcomed = welcomed;
+  save_prefs();
+  emit prefsChanged();
+}
+
 // ---- Looking at the games ----
 
 void Launcher::refresh() {

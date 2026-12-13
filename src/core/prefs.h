@@ -31,6 +31,9 @@ struct Prefs {
   std::string game;                      // the game last chosen (its ID)
   OnLaunch on_launch = OnLaunch::Keep;
   int window_width = 1280, window_height = 760;
+  // The welcome page has been closed. False only for a new install: a
+  // launcher.toml from before the welcome page means the launcher was used.
+  bool welcomed = false;
   bool news = true;                      // fetch the news feed
   std::string news_url;                  // instead of the built-in one (testing)
   std::set<std::string> news_seen;       // news items the player has seen

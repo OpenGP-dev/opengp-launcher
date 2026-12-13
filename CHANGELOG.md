@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Welcome**: a new install opens with a welcome page: add each game's disc image (and see what
+  the check of it found), choose the video settings (Full screen, Resolution, Aspect ratio, and
+  Graphics API on Windows), and sign in to the Internet Ranking with Discord. **Get started** goes
+  to Home; **Settings > Launcher > Welcome page** opens it again. Players updating from an earlier
+  launcher don't see it by itself.
 - Started from Steam on Linux, the launcher no longer says the games were built by another version
   of OpenGP, which made building one start over each time it finished
   ([OpenGP#60](https://github.com/OpenGP-dev/OpenGP/issues/60)).
