@@ -20,6 +20,11 @@ const QLatin1String kLogId("arcade-gdx");  // user/logs/arcade-gdx.log
 
 QString qs(const std::string& s) { return QString::fromStdString(s); }
 
+// Why a file can't be used, as the player is told.
+QString cant_use(const QString& path, const QString& why) {
+  return QStringLiteral("Can't use ") + QFileInfo(path).fileName() + QStringLiteral(": ") + why + QStringLiteral(".");
+}
+
 }  // namespace
 
 ArcadeGdx::ArcadeGdx(Launcher& launcher, QObject* parent) : QObject(parent), launcher_(launcher) {
@@ -28,15 +33,19 @@ ArcadeGdx::ArcadeGdx(Launcher& launcher, QObject* parent) : QObject(parent), lau
   // The copy the player picked before: still there, and still Arcade GDX?
   if (const QString saved = qs(launcher_.prefs().arcade_gdx); !saved.isEmpty()) {
     program_ = saved;
-    check(saved, false);
+    probe(saved, QStringLiteral("it isn't there any more"), [this](const QString& version, const QString& why) {
+      version_ = version;
+      state_ = version.isEmpty() ? Problem : Ready;
+      problem_ = why;
+    });
   }
 }
 
 ArcadeGdx::~ArcadeGdx() {
-  if (check_) {
-    check_->disconnect(this);
-    check_->kill();
-    check_->waitForFinished(1000);
+  if (probe_) {
+    probe_->disconnect(this);
+    probe_->kill();
+    probe_->waitForFinished(1000);
   }
   if (instance_ == this) instance_ = nullptr;
 }
@@ -46,66 +55,73 @@ ArcadeGdx* ArcadeGdx::create(QQmlEngine*, QJSEngine*) {
   return instance_;
 }
 
-void ArcadeGdx::set_state(State state, const QString& problem) {
-  state_ = state;
-  problem_ = problem;
-  emit changed();
-}
-
 bool ArcadeGdx::running() const { return launcher_.run().started_here(kLogId); }
 
 void ArcadeGdx::choose(const QUrl& file) {
   if (running()) return;
-  check(file.isLocalFile() ? file.toLocalFile() : file.toString(), true);
+  const QString path = file.isLocalFile() ? file.toLocalFile() : file.toString();
+  probe(path, QStringLiteral("that isn't a file"), [this, path](const QString& version, const QString& why) {
+    // Not Arcade GDX: the copy kept before stays as it was.
+    if (version.isEmpty()) {
+      emit launcher_.message(why, true);
+      return;
+    }
+    program_ = path;
+    version_ = version;
+    state_ = Ready;
+    problem_.clear();
+    launcher_.prefs().arcade_gdx = path.toStdString();
+    launcher_.save_prefs();
+  });
 }
 
 void ArcadeGdx::forget() {
   if (running()) return;
-  if (check_) {
-    check_->disconnect(this);
-    check_->kill();
-    check_->deleteLater();
-    check_ = nullptr;
-  }
+  cancel_probe();
   program_.clear();
   version_.clear();
+  problem_.clear();
+  state_ = None;
   launcher_.prefs().arcade_gdx.clear();
   launcher_.save_prefs();
-  set_state(None);
+  emit changed();
 }
 
-void ArcadeGdx::check(const QString& path, bool keep_old) {
-  if (check_) {
-    check_->disconnect(this);
-    check_->kill();
-    check_->deleteLater();
-    check_ = nullptr;
-  }
+void ArcadeGdx::cancel_probe() {
+  if (!probe_) return;
+  probe_->disconnect(this);
+  probe_->kill();
+  probe_->deleteLater();
+  probe_ = nullptr;
+  probing_.clear();
+}
+
+void ArcadeGdx::probe(const QString& path, const QString& missing, Probed done) {
+  cancel_probe();
+  auto answer = [this, path, done = std::move(done)](const QString& version, const QString& why) {
+    probe_ = nullptr;
+    probing_.clear();
+    done(version, why);
+    emit changed();
+  };
   const QFileInfo info(path);
   if (!info.isFile()) {
-    finish_check(path, keep_old, false,
-                 keep_old ? QStringLiteral("that isn't a file") : QStringLiteral("it isn't there any more"));
+    answer({}, cant_use(path, missing));
     return;
   }
 #ifndef _WIN32
   // A downloaded AppImage isn't marked as a program until the player says so.
   if (!info.isExecutable()) {
-    finish_check(path, keep_old, false,
-                 QStringLiteral("it isn't allowed to run as a program. In its Properties (Permissions), "
-                                "allow it to run, then choose it again"));
+    answer({}, cant_use(path, QStringLiteral("it isn't allowed to run as a program. In its Properties (Permissions), "
+                                             "allow it to run, then choose it again")));
     return;
   }
 #endif
 
-  // "Checking" while it answers (a moment, or longer for an AppImage). A copy
-  // the player has just picked replaces the one kept only once it answers.
-  const int state_before = state_;
-  const QString problem_before = problem_;
-  if (!keep_old) program_ = path;
-  set_state(Checking);
-
   auto* process = new QProcess(this);
-  check_ = process;
+  probe_ = process;
+  probing_ = path;
+  emit changed();  // "Checking" while it answers (a moment, or longer for an AppImage)
   QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
   for (const std::string& name : arcade_gdx_unset_env()) env.remove(qs(name));
   process->setProcessEnvironment(env);
@@ -116,57 +132,28 @@ void ArcadeGdx::check(const QString& path, bool keep_old) {
   for (const std::string& a : arcade_gdx_args(ArcadeGdxAction::Version)) args << qs(a);
   process->setArguments(args);
 
-  auto done = [this, process, path, keep_old, state_before, problem_before](bool ran, const QString& text) {
-    if (check_ != process) return;
-    check_ = nullptr;
+  // Once: when it ends, can't start or takes too long.
+  auto finish = [this, process, path, answer](const QString& why) {
+    if (probe_ != process) return;
+    const QString version = why.isEmpty() ? qs(arcade_gdx_version(process->readAll().toStdString())) : QString();
+    process->disconnect(this);
+    process->kill();
     process->deleteLater();
-    if (keep_old) {
-      state_ = state_before;
-      problem_ = problem_before;
-    }
-    finish_check(path, keep_old, ran, text);
+    if (!version.isEmpty()) answer(version, {});
+    else if (!why.isEmpty()) answer({}, cant_use(path, why));
+    else
+      answer({}, QFileInfo(path).fileName() + QStringLiteral(" didn't answer the way Arcade GDX does. Choose "
+                                                             "ArcadeGDX.exe, ArcadeGDX.sh or the .AppImage from its release."));
   };
   auto* timer = new QTimer(process);
   timer->setSingleShot(true);
-  connect(timer, &QTimer::timeout, process, [process, done] {
-    process->disconnect();
-    process->kill();
-    done(false, QStringLiteral("it didn't answer within a minute"));
-  });
-  connect(process, &QProcess::finished, this, [process, done](int, QProcess::ExitStatus) {
-    done(true, QString::fromUtf8(process->readAll()));
-  });
-  connect(process, &QProcess::errorOccurred, this, [process, done](QProcess::ProcessError error) {
-    if (error == QProcess::FailedToStart) done(false, process->errorString());
+  connect(timer, &QTimer::timeout, this, [finish] { finish(QStringLiteral("it didn't answer within a minute")); });
+  connect(process, &QProcess::finished, this, [finish](int, QProcess::ExitStatus) { finish({}); });
+  connect(process, &QProcess::errorOccurred, this, [process, finish](QProcess::ProcessError error) {
+    if (error == QProcess::FailedToStart) finish(process->errorString());
   });
   timer->start(kCheckTimeoutMs);
   process->start();
-}
-
-void ArcadeGdx::finish_check(const QString& path, bool keep_old, bool ran, const QString& output) {
-  const QString name = QFileInfo(path).fileName();
-  const std::string version = ran ? arcade_gdx_version(output.toStdString()) : std::string();
-  if (!version.empty()) {
-    program_ = path;
-    version_ = qs(version);
-    if (launcher_.prefs().arcade_gdx != path.toStdString()) {
-      launcher_.prefs().arcade_gdx = path.toStdString();
-      launcher_.save_prefs();
-    }
-    set_state(Ready);
-    return;
-  }
-  const QString why = ran ? name + QStringLiteral(" didn't answer the way Arcade GDX does. Choose ArcadeGDX.exe, "
-                                                  "ArcadeGDX.sh or the .AppImage from its release.")
-                          : QStringLiteral("Can't use ") + name + QStringLiteral(": ") + output + QStringLiteral(".");
-  if (keep_old) {
-    emit changed();  // the old one, as it was
-    emit launcher_.message(why, true);
-    return;
-  }
-  program_ = path;
-  version_.clear();
-  set_state(Problem, why);
 }
 
 void ArcadeGdx::play() { run(true); }
