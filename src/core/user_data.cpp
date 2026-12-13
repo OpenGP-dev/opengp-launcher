@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "core/home.h"
+#include "core/move_journal.h"
 #include "os/atomic_file.h"
 #include "triforce/card_folder.h"
 
@@ -159,27 +160,59 @@ std::vector<Backup> list_backups(const fs::path& user_dir) {
   return out;
 }
 
-std::string back_up(const fs::path& user_dir, const std::string& note, std::string* error) {
+// A name for a backup made now that no backup has yet.
+static std::string new_backup_name(const fs::path& user_dir, const std::string& note) {
   std::string name = now_text() + (note.empty() ? "" : " " + note);
   std::error_code ec;
   for (int n = 2; fs::exists(user_dir / "backups" / os::utf8_path(name), ec); ++n)
     name = now_text() + " (" + std::to_string(n) + ")" + (note.empty() ? "" : " " + note);
+  return name;
+}
+
+// What a backup holds of a user folder: everything at its top but left_out.
+static std::vector<fs::path> user_files(const fs::path& user_dir) {
+  std::vector<fs::path> out;
+  std::error_code ec;
+  for (const auto& entry : fs::directory_iterator(user_dir, ec))
+    if (!left_out(entry.path().filename())) out.push_back(entry.path());
+  return out;
+}
+
+std::string back_up(const fs::path& user_dir, const std::string& note, std::string* error) {
+  const std::string name = new_backup_name(user_dir, note);
   if (!copy_user_files(user_dir, user_dir / "backups" / os::utf8_path(name), error)) return {};
   return name;
 }
 
-bool restore_backup(const fs::path& user_dir, const std::string& name, std::string* error) {
+bool restore_backup(const fs::path& user_dir, const std::string& name, std::string* error, int fail_after) {
   const fs::path backup = user_dir / "backups" / os::utf8_path(name);
   std::error_code ec;
   if (!fs::is_directory(backup, ec)) return fail(error, "There is no backup called \"" + name + "\".");
-  if (back_up(user_dir, "before restoring", error).empty()) return false;
-  // Clear what a backup holds, then copy the backup in.
-  for (const auto& entry : fs::directory_iterator(user_dir, ec)) {
-    if (left_out(entry.path().filename())) continue;
-    fs::remove_all(entry.path(), ec);
-    if (ec) return fail(error, "Cannot remove " + utf8(entry.path()) + ": " + ec.message());
+  // What is there now is moved into a backup of its own, not copied: if the
+  // chosen backup can't all be copied in, it is moved back.
+  const fs::path before = user_dir / "backups" / os::utf8_path(new_backup_name(user_dir, "before restoring"));
+  MoveJournal moved;
+  moved.fail_after = fail_after;
+  auto put_back = [&](const std::string& why) {
+    const std::string stuck = moved.undo();
+    fs::remove(before, ec);  // empty again
+    return fail(error, stuck.empty() ? why
+                                     : why + "; and could not put back " + stuck + ": your files are in " + utf8(before));
+  };
+  fs::create_directories(before, ec);
+  for (const fs::path& file : user_files(user_dir))
+    if (!moved.move(file, before / file.filename())) return put_back(moved.why());
+  std::string why;
+  bool copied = copy_user_files(backup, user_dir, &why);
+  if (copied && fail_after >= 0 && moved.moves() >= fail_after) {
+    copied = false;
+    why = "could not copy " + utf8(backup);
   }
-  return copy_user_files(backup, user_dir, error);
+  if (!copied) {
+    for (const fs::path& part : user_files(user_dir)) fs::remove_all(part, ec);  // what was copied in so far
+    return put_back(why);
+  }
+  return true;
 }
 
 bool delete_backup(const fs::path& user_dir, const std::string& name, std::string* error) {

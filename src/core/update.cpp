@@ -3,10 +3,13 @@
 #include "core/update.h"
 
 #include <algorithm>
+#include <fstream>
 #include <set>
 #include <vector>
 
+#include "core/move_journal.h"
 #include "core/news.h"
+#include "os/atomic_file.h"
 
 namespace launcher {
 
@@ -87,6 +90,16 @@ fs::path update_dir(const fs::path& home) { return home / "update"; }
 
 fs::path update_done_file(const fs::path& home) { return update_dir(home) / "updated-from.txt"; }
 
+bool read_update_done(const fs::path& home, UpdatedFrom* from) {
+  std::ifstream f(update_done_file(home));
+  if (!f) return false;
+  std::getline(f, from->launcher);
+  std::getline(f, from->opengp);
+  for (std::string* version : {&from->launcher, &from->opengp})
+    while (!version->empty() && (version->back() == '\r' || version->back() == ' ')) version->pop_back();
+  return true;
+}
+
 void clean_update(const fs::path& home) {
   const fs::path dir = update_dir(home);
   std::error_code ec;
@@ -123,34 +136,18 @@ fs::path launcher_program(const fs::path& package) {
 #endif
 }
 
-bool apply_update(const fs::path& home, const fs::path& package, const fs::path& old, std::string* error,
-                  int fail_after) {
-  struct Move {
-    fs::path from, to;
-  };
-  std::vector<Move> done;
+bool apply_update(const fs::path& home, const fs::path& package, const fs::path& old, const UpdatedFrom& from,
+                  std::string* error, int fail_after) {
+  MoveJournal journal;
+  journal.fail_after = fail_after;
   std::string why;
-  auto move = [&](const fs::path& from, const fs::path& to) {
-    std::error_code ec;
-    if (fail_after >= 0 && static_cast<int>(done.size()) >= fail_after) ec = std::make_error_code(std::errc::io_error);
-    if (!ec) fs::create_directories(to.parent_path(), ec);
-    if (!ec) fs::rename(from, to, ec);
-    if (ec) {
-      why = "could not move " + utf8(from) + " to " + utf8(to) + ": " + ec.message();
-      return false;
-    }
-    done.push_back({from, to});
-    return true;
+  auto move = [&](const fs::path& source, const fs::path& to) {
+    if (journal.move(source, to)) return true;
+    why = journal.why();
+    return false;
   };
   auto fail = [&] {
-    // Back as they were, the last move first.
-    std::string not_undone;
-    for (auto it = done.rbegin(); it != done.rend(); ++it) {
-      std::error_code ec;
-      fs::create_directories(it->from.parent_path(), ec);  // an empty folder taken out on the way
-      fs::rename(it->to, it->from, ec);
-      if (ec && not_undone.empty()) not_undone = utf8(it->from) + " (" + ec.message() + ")";
-    }
+    const std::string not_undone = journal.undo();
     if (error)
       *error = not_undone.empty() ? why
                                   : why + "; and could not put back " + not_undone + ": the old files are in " + utf8(old);
@@ -210,6 +207,14 @@ bool apply_update(const fs::path& home, const fs::path& package, const fs::path&
       fs::remove_all(home / relative, e);
     if (exists_here(home / relative) && !move(home / relative, old / relative)) return fail();
     if (!move(package / relative, home / relative)) return fail();
+  }
+
+  const std::string done = from.launcher + "\n" + from.opengp + "\n";
+  const fs::path done_file = update_done_file(home);
+  if ((fail_after >= 0 && journal.moves() >= fail_after) ||
+      !os::write_file_atomically(utf8(done_file), done.data(), done.size())) {
+    why = "could not write " + utf8(done_file);
+    return fail();
   }
   return true;
 }
