@@ -127,12 +127,12 @@ Item {
                             PillButton {
                                 kind: "primary"
                                 text: "Play"
-                                enabled: !ArcadeGdx.running && Launcher.runningId.length === 0
+                                enabled: !Launcher.busy
                                 onClicked: ArcadeGdx.play()
                             }
                             PillButton {
                                 text: "Controls & Banapass"
-                                enabled: !ArcadeGdx.running && Launcher.runningId.length === 0
+                                enabled: !Launcher.busy
                                 onClicked: ArcadeGdx.configure()
                             }
                             PillButton {

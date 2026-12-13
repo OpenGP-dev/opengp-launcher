@@ -87,6 +87,7 @@ void GameBuild::stop() {
   // it has started: say that Stop was taken.
   text_ = home_.package ? QStringLiteral("Stopping. A download or compile that has started finishes first.")
                         : QStringLiteral("Stopping");
+  emit changed();
   emit progressChanged();
 }
 

@@ -36,6 +36,16 @@ int verdict_value(const std::string& name) {
   return Launcher::DumpUnknown;
 }
 
+Launcher::State state_value(GameState state) {
+  switch (state) {
+    case GameState::NoImage: return Launcher::NoImage;
+    case GameState::NotBuilt: return Launcher::NotBuilt;
+    case GameState::OutOfDate: return Launcher::OutOfDate;
+    case GameState::Ready: return Launcher::Ready;
+  }
+  return Launcher::Checking;
+}
+
 }  // namespace
 
 Launcher::Launcher(Home home, QString home_error, QString prefs_path, QObject* parent)
@@ -51,17 +61,26 @@ Launcher::Launcher(Home home, QString home_error, QString prefs_path, QObject* p
     e.title = qs(g.info.title);
     e.shortTitle = qs(g.short_title);
     e.exe = qs(g.exe);
-    e.state = Checking;
+    e.state = e.activity = Checking;
     entries << e;
   }
   games_.reset(std::move(entries));
   current_ = std::max(0, row_of(qs(prefs_.game)));
-  connect(&build_, &GameBuild::changed, this, &Launcher::buildingChanged);
+  connect(&build_, &GameBuild::changed, this, [this] {
+    update_activities();
+    emit buildingChanged();
+    emit progressChanged();  // stopping
+    emit busyChanged();
+  });
   connect(&build_, &GameBuild::progressChanged, this, &Launcher::progressChanged);
   connect(&build_, &GameBuild::finished, this, &Launcher::build_finished);
   connect(&verifier_, &ImageVerifier::changed, this, &Launcher::verifyChanged);
   connect(&verifier_, &ImageVerifier::finished, this, &Launcher::image_verified);
-  connect(&run_, &GameRun::gameChanged, this, &Launcher::runningChanged);
+  connect(&run_, &GameRun::gameChanged, this, [this] {
+    update_activities();
+    emit runningChanged();
+  });
+  connect(&run_, &GameRun::runningChanged, this, &Launcher::busyChanged);
   connect(&run_, &GameRun::launched, this, [this] {
     if (prefs_.on_launch == OnLaunch::Minimize) emit minimizeRequested();
     else if (prefs_.on_launch == OnLaunch::Close) emit quitRequested();
@@ -145,7 +164,7 @@ void Launcher::apply_statuses(int generation, const std::vector<GameStatus>& sta
     skipped_images_ = skipped;
     for (int i = 0; i < games_.rowCount() && i < static_cast<int>(statuses.size()); ++i) {
       GameList::Entry e = games_.at(i);
-      e.state = static_cast<int>(statuses[i].state);
+      e.state = state_value(statuses[i].state);
       e.image = qs(statuses[i].image);
       e.image_note = qs(statuses[i].note);
       const GameArt art = existing_art(qs(home_.user_dir / "art" / e.id.toStdString()), e.image);
@@ -154,9 +173,8 @@ void Launcher::apply_statuses(int generation, const std::vector<GameStatus>& sta
       e.dump_check = check ? verdict_value(check->verdict) : NotChecked;
       e.dump_name = check ? qs(check->dump) : QString();
       e.dump_note = check ? qs(check->note) : QString();
-      games_.update(i, e);
+      update_game(i, e);
     }
-    emit currentChanged();  // the current game's details changed
     verify_next();
   }
   // After the games' states, so that whoever waited for the check sees them.
@@ -204,8 +222,16 @@ void Launcher::make_missing_art() {
 
 // ---- Playing ----
 
+bool Launcher::start(const GameRun::Program& program, QObject* context, GameRun::Ended ended) {
+  QString error;
+  if (!build_.id().isEmpty()) error = QStringLiteral("A game is being built. Wait for it, or stop it, first.");
+  else if (run_.start(program, context, std::move(ended), &error)) return true;
+  emit message(error, true);
+  return false;
+}
+
 void Launcher::play(int index, bool testMenu, bool gameLog) {
-  if (index < 0 || index >= games_.rowCount() || !build_.id().isEmpty()) return;
+  if (index < 0 || index >= games_.rowCount()) return;
   const GameList::Entry& e = games_.at(index);
   const Game* game = home_.game(e.id.toStdString());
   if (!game) return;
@@ -219,10 +245,7 @@ void Launcher::play(int index, bool testMenu, bool gameLog) {
   if (testMenu) program.args.push_back("--test-menu");
   if (gameLog) program.args.push_back("--game-log");
   const fs::file_time_type started = fs::file_time_type::clock::now();
-  QString error;
-  if (!run_.start(program, this, [this, id = e.id, started](const GameProcess::Result& r) { game_ended(id, r, started); },
-                  &error))
-    emit message(error, true);
+  start(program, this, [this, id = e.id, started](const GameProcess::Result& r) { game_ended(id, r, started); });
 }
 
 void Launcher::game_ended(const QString& id, const GameProcess::Result& result, fs::file_time_type started) {
@@ -269,14 +292,28 @@ void Launcher::set_image_error(int row, const QString& error) {
   if (row < 0 || row >= games_.rowCount() || games_.at(row).image_error == error) return;
   GameList::Entry e = games_.at(row);
   e.image_error = error;
-  games_.update(row, e);
-  emit currentChanged();  // the current game's details changed
+  update_game(row, e);
+}
+
+int Launcher::activity_of(const GameList::Entry& entry) const {
+  if (build_.id() == entry.id) return build_.stopping() ? Stopping : Building;
+  return run_.game() == entry.id ? Playing : entry.state;
+}
+
+void Launcher::update_game(int row, GameList::Entry entry) {
+  entry.activity = activity_of(entry);
+  games_.update(row, entry);
+}
+
+void Launcher::update_activities() {
+  for (int i = 0; i < games_.rowCount(); ++i)
+    if (games_.at(i).activity != activity_of(games_.at(i))) update_game(i, games_.at(i));
 }
 
 void Launcher::build(int index) {
-  if (index < 0 || index >= games_.rowCount() || !build_.id().isEmpty()) return;
+  if (index < 0 || index >= games_.rowCount() || busy()) return;
   const GameList::Entry& e = games_.at(index);
-  if (e.image.isEmpty() || run_.game() == e.id) return;
+  if (e.image.isEmpty()) return;
   if (const Game* game = home_.game(e.id.toStdString())) build_.start(*game, e.image);
 }
 
@@ -298,9 +335,8 @@ void Launcher::build_finished(const QString& id, GameBuild::Result result, const
 }
 
 void Launcher::removeBuild(int index) {
-  if (!home_.package || index < 0 || index >= games_.rowCount()) return;
+  if (!home_.package || index < 0 || index >= games_.rowCount() || busy()) return;
   const GameList::Entry& e = games_.at(index);
-  if (run_.game() == e.id || build_.id() == e.id) return;
   if (!QFile::remove(e.exe)) {
     emit message(QStringLiteral("Could not remove ") + QDir::toNativeSeparators(e.exe), true);
     return;
@@ -345,8 +381,7 @@ void Launcher::image_verified(const ImageVerifier::Outcome& o) {
       e.dump_check = verdict_value(verdict_name(o.check.verdict));
       e.dump_name = qs(o.check.dump);
       e.dump_note = qs(o.check.note);
-      games_.update(row, e);
-      emit currentChanged();
+      update_game(row, e);
       if (o.check.verdict != DumpVerdict::Good)
         emit message(e.title + QStringLiteral(": Disc image is not a known good dump. ") + qs(o.check.note), true);
     }
@@ -363,8 +398,7 @@ void Launcher::checkImage(int index) {
   e.dump_check = NotChecked;
   e.dump_name.clear();
   e.dump_note.clear();
-  games_.update(index, e);
-  emit currentChanged();
+  update_game(index, e);
   verify_next();
 }
 
@@ -390,7 +424,6 @@ void Launcher::openFolder(const QString& which) {
   else if (which == QLatin1String("logs")) dir /= "logs";
   else if (which == QLatin1String("iso")) dir = home_.dir / "ISO";
   else if (which == QLatin1String("backups")) dir /= "backups";
-  else if (which == QLatin1String("cards") && games_.rowCount()) dir = dir / "cards" / currentId().toStdString();
   std::error_code ec;
   fs::create_directories(dir, ec);
   QDesktopServices::openUrl(QUrl::fromLocalFile(qs(dir)));

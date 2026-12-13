@@ -96,11 +96,11 @@ Rectangle {
                 required property string shortTitle
                 required property string title
                 required property string tile
-                required property string gameId
                 required property int gameState
+                required property int activity
                 readonly property bool chosen: !rail.home && !rail.dx && Launcher.currentIndex === index
                 readonly property bool playable: gameState === Launcher.Ready
-                readonly property bool running: Launcher.runningId === gameId
+                readonly property bool running: activity === Launcher.Playing
                 width: ListView.view.width
                 height: 92
 

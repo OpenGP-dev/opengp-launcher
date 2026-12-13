@@ -205,7 +205,7 @@ int main(int argc, char** argv) {
   }
 
   // What runs has the controllers (a game, or Arcade GDX).
-  GameRun& run = launcher.run();
+  const GameRun& run = launcher.run();
   QObject::connect(&run, &GameRun::runningChanged, [&] {
     if (run.running()) controls.suspend();
     else controls.resume();
@@ -219,6 +219,8 @@ int main(int argc, char** argv) {
     else online.resume();
   });
   QObject::connect(&launcher, &Launcher::quitRequested, &app, &QCoreApplication::quit, Qt::QueuedConnection);
+  // One place shows messages: the launcher's.
+  QObject::connect(&online, &Online::message, &launcher, &Launcher::message);
 
   // The window's icon: the main game's picture, from the player's disc.
   auto set_icon = [&] {

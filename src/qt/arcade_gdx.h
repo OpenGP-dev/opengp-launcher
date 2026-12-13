@@ -53,7 +53,6 @@ class ArcadeGdx : public QObject {
 
  signals:
   void changed();
-  void message(const QString& text, bool error);
 
  private:
   // Asks `path` its version. Keeps it (and saves the preference) if it
