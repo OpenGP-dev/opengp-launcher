@@ -10,8 +10,12 @@ import QtQuick.Layouts
 Item {
     id: tab
     readonly property bool locked: UserData.locked
-    property string selectedCard: ""
-    property string selectedBackup: ""
+    // The card and the backup last clicked: selected while the lists have them
+    // (the cards are the chosen game's, and a restore changes the backups).
+    property string pickedCard: ""
+    property string pickedBackup: ""
+    readonly property string selectedCard: UserData.cards.indexOf(pickedCard) >= 0 ? pickedCard : ""
+    readonly property string selectedBackup: UserData.backups.some(b => b.name === pickedBackup) ? pickedBackup : ""
 
     ScrollView {
         id: scroll
@@ -88,7 +92,7 @@ Item {
                                 anchors.fill: parent
                                 z: -1
                                 hoverEnabled: true
-                                onClicked: tab.selectedCard = card.selected ? "" : card.modelData
+                                onClicked: tab.pickedCard = card.selected ? "" : card.modelData
                             }
                         }
                     }
@@ -130,7 +134,7 @@ Item {
                             enabled: !tab.locked
                             onClicked: confirm.ask("Delete " + tab.selectedCard + "?",
                                                    "Once deleted, unless you have a backup, the card cannot be recovered.",
-                                                   "Delete card", true, () => { UserData.deleteCard(tab.selectedCard); tab.selectedCard = "" })
+                                                   "Delete card", true, () => UserData.deleteCard(tab.selectedCard))
                         }
                     }
                 }
@@ -188,7 +192,7 @@ Item {
                                 id: backupArea
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                onClicked: tab.selectedBackup = backup.selected ? "" : backup.modelData.name
+                                onClicked: tab.pickedBackup = backup.selected ? "" : backup.modelData.name
                             }
                         }
                     }
@@ -214,7 +218,7 @@ Item {
                             text: "Delete"
                             enabled: tab.selectedBackup.length > 0
                             onClicked: confirm.ask("Delete this backup?", tab.selectedBackup, "Delete backup", true,
-                                                   () => { UserData.deleteBackup(tab.selectedBackup); tab.selectedBackup = "" })
+                                                   () => UserData.deleteBackup(tab.selectedBackup))
                         }
                         PillButton { text: "Open folder"; onClicked: Launcher.openFolder("backups") }
                     }
@@ -334,7 +338,7 @@ Item {
                     kind: "primary"
                     enabled: renameBox.text.trim().length > 0
                     onClicked: {
-                        if (UserData.renameCard(tab.selectedCard, renameBox.text)) tab.selectedCard = renameBox.text.trim()
+                        if (UserData.renameCard(tab.selectedCard, renameBox.text)) tab.pickedCard = renameBox.text.trim()
                         rename.close()
                     }
                 }

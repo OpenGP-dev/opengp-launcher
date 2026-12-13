@@ -10,6 +10,7 @@
 #include <QString>
 #include <QUrl>
 #include <QtQmlIntegration>
+#include <functional>
 
 class QJSEngine;
 class QProcess;
@@ -24,7 +25,7 @@ class ArcadeGdx : public QObject {
   QML_ELEMENT
   QML_SINGLETON
   Q_PROPERTY(int state READ state NOTIFY changed)
-  Q_PROPERTY(QString program READ program NOTIFY changed)  // its path, as the player picked it
+  Q_PROPERTY(QString program READ program NOTIFY changed)  // its path, as the player picked it (while Checking: the one asked)
   Q_PROPERTY(QString version READ version NOTIFY changed)
   Q_PROPERTY(QString problem READ problem NOTIFY changed)  // why it can't be used (state Problem)
   Q_PROPERTY(bool running READ running NOTIFY changed)
@@ -39,8 +40,8 @@ class ArcadeGdx : public QObject {
   ~ArcadeGdx() override;
   static ArcadeGdx* create(QQmlEngine*, QJSEngine*);
 
-  int state() const { return state_; }
-  QString program() const { return program_; }
+  int state() const { return probe_ ? Checking : state_; }
+  QString program() const { return probe_ ? probing_ : program_; }
   QString version() const { return version_; }
   QString problem() const { return problem_; }
   bool running() const;
@@ -55,18 +56,20 @@ class ArcadeGdx : public QObject {
   void changed();
 
  private:
-  // Asks `path` its version. Keeps it (and saves the preference) if it
-  // answers as Arcade GDX; otherwise `keep_old` leaves the last one as it was.
-  void check(const QString& path, bool keep_old);
-  void finish_check(const QString& path, bool keep_old, bool ran, const QString& output);
+  // Asks `path` its version, then calls `done` with it, or with "" and why
+  // it can't be used (`missing`: what to say if there is no such file).
+  // State is Checking until then. A probe still going is dropped.
+  using Probed = std::function<void(const QString& version, const QString& why)>;
+  void probe(const QString& path, const QString& missing, Probed done);
+  void cancel_probe();
   void run(bool playing);
-  void set_state(State state, const QString& problem = {});
 
   static inline ArcadeGdx* instance_ = nullptr;
   Launcher& launcher_;
-  int state_ = None;
+  int state_ = None;  // None, Ready or Problem: what the last answer left
   QString program_, version_, problem_;
-  QProcess* check_ = nullptr;  // the --version being asked
+  QProcess* probe_ = nullptr;  // the --version being asked,
+  QString probing_;            // and of which file
 };
 
 }  // namespace launcher
