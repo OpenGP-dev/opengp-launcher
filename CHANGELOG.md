@@ -1,11 +1,18 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 (2026-12-13)
 
+With OpenGP 1.1.2: signing in comes back to the launcher itself, and games started from Steam on
+Linux no longer build again each time.
+
+- **Settings > Game**: signing in to the Internet Ranking comes back to the launcher. Once you
+  approve in Discord, the browser shows a page that says you can close the tab. A sign-in link
+  someone else started can't sign them in as you any more
+  ([OpenGP#67](https://github.com/OpenGP-dev/OpenGP/pull/67)).
 - Started from Steam on Linux, the launcher no longer says the games were built by another version
   of OpenGP, which made building one start over each time it finished
   ([OpenGP#60](https://github.com/OpenGP-dev/OpenGP/issues/60)).
-- OpenGP (the `external/OpenGP` submodule) is updated to its next release's work so far.
+- OpenGP (the `external/OpenGP` submodule) is updated to 1.1.2.
 
 ## 1.1.1 (2026-12-12)
 
