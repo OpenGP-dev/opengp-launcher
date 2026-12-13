@@ -40,6 +40,11 @@ fs::path update_dir(const fs::path& home);
 // What a finished update leaves for the new launcher in update_dir: the
 // launcher's and OpenGP's versions it replaced, a line each.
 fs::path update_done_file(const fs::path& home);
+struct UpdatedFrom {
+  std::string launcher, opengp;
+};
+// False if no update has just finished here.
+bool read_update_done(const fs::path& home, UpdatedFrom* from);
 
 // Deletes update_dir, except old/ when it still has files and the update
 // didn't finish (no update_done_file): the old files of one that could not
@@ -60,9 +65,11 @@ fs::path launcher_program(const fs::path& package);
 // are) the old files it no longer has are taken out. Nothing is deleted:
 // whatever is replaced or taken out is moved to `old`. The files are moved,
 // not copied, so the running launcher's own can be replaced on Windows too.
-// If a move fails, the ones before it are undone and `error` says why.
-// `fail_after` (for the tests) makes the move after that many fail.
-bool apply_update(const fs::path& home, const fs::path& package, const fs::path& old, std::string* error,
-                  int fail_after = -1);
+// Last, update_done_file is written with `from`: without it the new launcher
+// would never take the old files out, and no later update could start. If a
+// move or that write fails, the moves before it are undone and `error` says
+// why. `fail_after` (for the tests) makes the step after that many fail.
+bool apply_update(const fs::path& home, const fs::path& package, const fs::path& old, const UpdatedFrom& from,
+                  std::string* error, int fail_after = -1);
 
 }  // namespace launcher

@@ -7,6 +7,7 @@ add_library(launcher_core STATIC
   core/game_process.cpp
   core/home.cpp
   core/library.cpp
+  core/move_journal.cpp
   core/news.cpp
   core/prefs.cpp
   core/rankings.cpp

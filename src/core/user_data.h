@@ -41,8 +41,11 @@ struct Backup {
 std::vector<Backup> list_backups(const fs::path& user_dir);  // newest first
 // Returns the backup's name, or "" on failure. `note` is added to its name.
 std::string back_up(const fs::path& user_dir, const std::string& note, std::string* error);
-// Puts user/ back as it was in the backup, after backing up what is there now.
-bool restore_backup(const fs::path& user_dir, const std::string& name, std::string* error);
+// Puts user/ back as it was in the backup. What is there now becomes a backup
+// of its own ("before restoring"). If the backup can't all be put in, user/
+// is left as it was. `fail_after` (for the tests) makes the step after that
+// many fail.
+bool restore_backup(const fs::path& user_dir, const std::string& name, std::string* error, int fail_after = -1);
 bool delete_backup(const fs::path& user_dir, const std::string& name, std::string* error);
 
 // ---- A game's own saved data: its operator settings, records and rankings ----

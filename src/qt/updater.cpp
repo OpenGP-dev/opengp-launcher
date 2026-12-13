@@ -11,7 +11,6 @@
 #include <QNetworkReply>
 #include <QProcess>
 #include <QQmlEngine>
-#include <QSaveFile>
 #include <QTimer>
 
 #include "core/news.h"
@@ -51,12 +50,9 @@ Updater::Updater(QObject* parent) : QObject(parent) {
   if (!home.package || !app().homeError().isEmpty()) return;
 
   // Just updated: say so, once the window is up.
-  QFile done(qs(update_done_file(home.dir)));
-  if (done.open(QIODevice::ReadOnly)) {
-    const QStringList from = QString::fromUtf8(done.readAll()).split(QLatin1Char('\n'));
-    const std::string old_opengp = from.value(1).trimmed().toStdString();
+  if (UpdatedFrom from; read_update_done(home.dir, &from)) {
     const QString text =
-        newer_version(home.pkg.version, old_opengp)
+        newer_version(home.pkg.version, from.opengp)
             ? QStringLiteral("OpenGP is updated to ") + qs(home.pkg.version) +
                   QStringLiteral(". Choose Update on each game you installed, to build it for this version.")
             : QStringLiteral("The launcher is updated to " LAUNCHER_VERSION ".");
@@ -350,15 +346,11 @@ void Updater::apply() {
   const Home& home = launcher.home();
   const fs::path package = find_unpacked_package(dir() / "new");
   std::string error;
-  if (!apply_update(home.dir, package, dir() / "old", &error)) {
+  // What it replaced is left for the new launcher, which says what changed
+  // and takes out the old files.
+  if (!apply_update(home.dir, package, dir() / "old", {LAUNCHER_VERSION, home.pkg.version}, &error)) {
     fail(qs(error));
     return;
-  }
-  // The new launcher says what changed, and takes out the old files.
-  QSaveFile done(qs(update_done_file(home.dir)));
-  if (done.open(QIODevice::WriteOnly)) {
-    done.write(QStringLiteral(LAUNCHER_VERSION "\n%1\n").arg(qs(home.pkg.version)).toUtf8());
-    done.commit();
   }
   restart_ = true;
   // As closing the window does: the launcher saves its settings and ends,

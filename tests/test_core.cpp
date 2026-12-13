@@ -299,7 +299,9 @@ TEST_CASE("an update takes the old package's place, and leaves the player's file
   CHECK(find_unpacked_package(update_dir(home)).empty());
 
   std::string error;
-  REQUIRE_MESSAGE(apply_update(home, package, old, &error), error);
+  UpdatedFrom from;
+  CHECK_FALSE(read_update_done(home, &from));
+  REQUIRE_MESSAGE(apply_update(home, package, old, {"1.1.0", "1.0.1"}, &error), error);
   CHECK(read(home / "OpenGP.exe") == "new launcher");
   CHECK(read(home / "Qt6Core.dll") == "new qt");
   CHECK(read(home / "sdk" / "package.toml") == "version = \"1.0.2\"");
@@ -323,8 +325,11 @@ TEST_CASE("an update takes the old package's place, and leaves the player's file
   CHECK_FALSE(fs::exists(old / "ISO" / "mkgp2.iso"));
   CHECK_FALSE(fs::exists(old / "user"));
 
-  // The new launcher, once it has started, takes the old files out.
-  write(update_done_file(home), "1.0.1\n1.0.1\n");
+  // The new launcher is told what it replaced and, once it has started,
+  // takes the old files out.
+  REQUIRE(read_update_done(home, &from));
+  CHECK(from.launcher == "1.1.0");
+  CHECK(from.opengp == "1.0.1");
   clean_update(home);
   CHECK_FALSE(fs::exists(update_dir(home)));
   CHECK(read(home / "OpenGP.exe") == "new launcher");
@@ -340,7 +345,7 @@ TEST_CASE("a folder and a file that change places in an update") {
   write(package / "docs" / "guide" / "index.md", "new folder");
   write(package / "docs" / "old", "new file");
   std::string error;
-  REQUIRE_MESSAGE(apply_update(home, package, old, &error), error);
+  REQUIRE_MESSAGE(apply_update(home, package, old, {"1.1.0", "1.0.1"}, &error), error);
   CHECK(read(home / "docs" / "guide" / "index.md") == "new folder");
   CHECK(read(home / "docs" / "old") == "new file");
   CHECK(read(old / "docs" / "guide") == "a file, now a folder");
@@ -357,12 +362,14 @@ TEST_CASE("an update that fails half way is undone") {
   write(package / "sdk" / "package.toml", "new");
   write(package / "sdk" / "games" / "added.cpp", "new");
   // Every point it could stop at (6 moves: the stale file, then the old and
-  // the new of each but added.cpp) leaves the package as it was.
-  for (int fail_after = 0; fail_after < 6; ++fail_after) {
+  // the new of each but added.cpp; then the note for the new launcher)
+  // leaves the package as it was.
+  for (int fail_after = 0; fail_after <= 6; ++fail_after) {
     CAPTURE(fail_after);
     std::string error;
-    CHECK_FALSE(apply_update(home, package, old, &error, fail_after));
-    CHECK(error.find("could not move") != std::string::npos);
+    CHECK_FALSE(apply_update(home, package, old, {"1.1.0", "1.0.1"}, &error, fail_after));
+    CHECK(error.find(fail_after < 6 ? "could not move" : "could not write") != std::string::npos);
+    CHECK_FALSE(fs::exists(update_done_file(home)));
     CHECK(read(home / "OpenGP.exe") == "old launcher");
     CHECK(read(home / "sdk" / "package.toml") == "old");
     CHECK(read(home / "sdk" / "stale.txt") == "old only");
@@ -442,7 +449,7 @@ TEST_CASE("TPL textures decode, and screens are joined from their tiles") {
 
 TEST_CASE("cards, backups and a game's own data") {
   TempDir dir("opengp_launcher_user");
-  const fs::path user = dir.path;
+  const fs::path user = dir.path / "user";
   std::string error;
   write(user / "cards" / "GGPE02" / "Card 1.bin", "card one");
   write(user / "tribackup_GGPE02.bin", "records");
@@ -473,6 +480,25 @@ TEST_CASE("cards, backups and a game's own data") {
   CHECK_FALSE(fs::exists(user / "cards" / "GGPE02" / "Later.bin"));
   CHECK(fs::exists(user / "logs" / "GGPE02.log"));
   CHECK(list_backups(user).size() == 2);  // and the one made before restoring
+  const std::string before = list_backups(user)[0].name;
+  CHECK(before.find("before restoring") != std::string::npos);
+  CHECK(read(user / "backups" / before / "settings.toml") == "[video]\nfullscreen = true\n");
+  CHECK(read(user / "backups" / before / "cards" / "GGPE02" / "Later.bin") == "later");
+
+  // A restore that can't finish leaves user/ as it was, wherever it stops:
+  // at each of the three files and folders there, and once the backup is
+  // copied in.
+  write(user / "settings.toml", "[video]\nvsync = false\n");
+  for (int fail_after = 0; fail_after <= 3; ++fail_after) {
+    CAPTURE(fail_after);
+    CHECK_FALSE(restore_backup(user, backup, &error, fail_after));
+    CHECK(error.find(fail_after < 3 ? "could not move" : "could not copy") != std::string::npos);
+    CHECK(read(user / "settings.toml") == "[video]\nvsync = false\n");
+    CHECK(read(user / "tribackup_GGPE02.bin") == "records");
+    CHECK(read(user / "cards" / "GGPE02" / "Mine.bin") == "card one");
+    CHECK(list_backups(user).size() == 2);  // no "before restoring" left behind
+  }
+  write(user / "settings.toml", "[video]\n");
 
   CHECK(game_data_files(user, "GGPE02").size() == 1);
   REQUIRE(reset_game_data(user, "GGPE02", &error));
