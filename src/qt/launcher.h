@@ -54,6 +54,8 @@ class Launcher : public QObject {
   Q_PROPERTY(QString verifyingId READ verifyingId NOTIFY verifyChanged)
   Q_PROPERTY(double verifyProgress READ verifyProgress NOTIFY verifyChanged)
   Q_PROPERTY(int onLaunch READ onLaunch WRITE setOnLaunch NOTIFY prefsChanged)
+  // The welcome page has been closed (it opens by itself until it is).
+  Q_PROPERTY(bool welcomed READ welcomed WRITE setWelcomed NOTIFY prefsChanged)
 
  public:
   enum State { NoImage, NotBuilt, OutOfDate, Ready, Checking };
@@ -101,6 +103,8 @@ class Launcher : public QObject {
   double verifyProgress() const { return verify_progress_; }
   int onLaunch() const { return static_cast<int>(prefs_.on_launch); }
   void setOnLaunch(int value);
+  bool welcomed() const { return prefs_.welcomed; }
+  void setWelcomed(bool welcomed);
 
   // Looks at the games again: their images, builds and pictures.
   Q_INVOKABLE void refresh();

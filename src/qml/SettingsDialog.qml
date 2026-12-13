@@ -10,6 +10,7 @@ Popup {
     readonly property var pages: ["Game", "Video", "Sound", "Controls", "Camera", "Linked cabinets", "Launcher"]
     property int page: 0
     readonly property bool locked: GameSettings.locked
+    signal showWelcome()  // Settings > Launcher: the welcome page again
 
     function openPage(name) {
         const i = pages.findIndex(p => p.toLowerCase().replace(/ /g, "-") === name.toLowerCase())
@@ -391,6 +392,17 @@ Popup {
                         label: "News"
                         help: "Show News and Announcements from the OpenGP team, and offer updates to OpenGP on Home."
                         Toggle { checked: News.enabled; onToggled: News.enabled = checked }
+                    }
+                    SettingRow {
+                        label: "Welcome page"
+                        help: "The page OpenGP opens with the first time: disc images, video and the Internet Ranking."
+                        PillButton {
+                            text: "Show"
+                            onClicked: {
+                                dialog.close()
+                                dialog.showWelcome()
+                            }
+                        }
                     }
                     SettingRow {
                         label: "OpenGP's folder"

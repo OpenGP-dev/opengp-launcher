@@ -7,13 +7,14 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: window
-    // What to show first (--view): home, play, saves, news (on Home), dx, settings/<page>.
+    // What to show first (--view): home, play, saves, news (on Home), dx, welcome, settings/<page>.
     property string startView
     // The chosen game's entry ({gameId, title, state, logo, heroes, ...}).
     property var game: ({})
     property bool home: true  // Home, else the chosen game's page
     property bool dx: false   // GP DX's page (not OpenGP's game) instead of either
     property int tab: 0       // the game's page: 0 play, 1 saves & data, 2 rankings
+    property bool welcome: false  // the welcome page, over everything (a new install, or from Settings)
     property bool closeAfterBuild: false  // closed during an install or a build: once it has stopped
     // Room the update notice takes at the top right, which titles under it leave.
     readonly property real noticeSpace: updateNotice.visible ? updateNotice.width + 24 : 0
@@ -76,6 +77,10 @@ ApplicationWindow {
         if (startView === "saves") tab = 1
         else if (startView === "rankings" && hasRankings) tab = 2
         else if (startView.startsWith("settings")) settings.openPage(startView.split("/")[1] || "")
+        // A new install opens with the welcome page, unless told what to show
+        // (or OpenGP isn't there: that comes first).
+        welcome = startView === "welcome"
+                  || (startView.length === 0 && !Launcher.welcomed && Launcher.homeError.length === 0)
     }
 
     // A disc image dropped on the window is added, as with Add disc image.
@@ -265,7 +270,22 @@ ApplicationWindow {
         }
     }
 
-    SettingsDialog { id: settings }
+    // Over the rail too: the whole window.
+    WelcomeView {
+        anchors.fill: parent
+        visible: window.welcome
+        game: window.game
+        onAddImage: window.addImage()
+        onDone: {
+            Launcher.welcomed = true
+            window.welcome = false
+        }
+    }
+
+    SettingsDialog {
+        id: settings
+        onShowWelcome: window.welcome = true
+    }
     Toast { id: toast }
 
     FileDialog {

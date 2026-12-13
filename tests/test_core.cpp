@@ -146,6 +146,7 @@ TEST_CASE("the launcher's settings are kept") {
   prefs.game = "GGPE01";
   prefs.on_launch = OnLaunch::Minimize;
   prefs.window_width = 1500;
+  prefs.welcomed = true;
   prefs.news = false;
   prefs.news_url = "file:///news.toml";
   prefs.news_seen = {"a", "b"};
@@ -156,6 +157,25 @@ TEST_CASE("the launcher's settings are kept") {
   CHECK(back == prefs);
   write(dir.path / "launcher.toml", "this is not toml [");
   CHECK_FALSE(load_prefs(path, &back, &error));
+}
+
+TEST_CASE("the welcome page is for a new install") {
+  TempDir dir("opengp_launcher_welcome");
+  const std::string path = utf8(dir.path / "launcher.toml");
+  std::string error;
+  Prefs fresh;
+  REQUIRE(load_prefs(path, &fresh, &error));  // no launcher.toml: a new install
+  CHECK_FALSE(fresh.welcomed);
+  // A launcher.toml from before the welcome page: the launcher was used.
+  write(dir.path / "launcher.toml", "[launcher]\ngame = \"GGPE02\"\n");
+  Prefs upgraded;
+  REQUIRE(load_prefs(path, &upgraded, &error));
+  CHECK(upgraded.welcomed);
+  // Closed before the welcome page was: it shows again.
+  REQUIRE(save_prefs(path, fresh, &error));
+  Prefs back;
+  REQUIRE(load_prefs(path, &back, &error));
+  CHECK_FALSE(back.welcomed);
 }
 
 TEST_CASE("news items are read, checked and ordered") {
