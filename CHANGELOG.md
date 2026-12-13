@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Started from Steam on Linux, the launcher no longer says the games were built by another version
+  of OpenGP, which made building one start over each time it finished
+  ([OpenGP#60](https://github.com/OpenGP-dev/OpenGP/issues/60)).
+- OpenGP (the `external/OpenGP` submodule) is updated to its next release's work so far.
+
 ## 1.1.1 (2026-12-12)
 
 With OpenGP 1.1.1: GP 1 is on the Internet Ranking, wheels have a steering range, and CHD disc
