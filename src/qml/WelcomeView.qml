@@ -59,7 +59,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 760
-                text: "OpenGP plays Mario Kart Arcade GP 2 and GP 1 on your PC, built from your own disc images."
+                text: "Play Mario Kart Arcade GP 2 and GP 1 on your PC using your own disc images."
                 color: Theme.dim
                 font.pixelSize: Theme.lead
                 wrapMode: Text.WordWrap
@@ -74,7 +74,7 @@ Item {
 
             Card {
                 title: "Disc images"
-                note: "Your own dump of each game's disc (.iso, .gcm or .chd). You can drop it on this window too."
+                note: "Add an image from your own disc (.iso, .gcm or .chd), or drop it on this window. Either game works alone."
                 Repeater {
                     model: Launcher.games
                     delegate: DiscRow {}
@@ -82,7 +82,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     Layout.topMargin: 4
-                    text: (Launcher.isPackage ? "Home installs" : "Home builds") + " them once you're done."
+                    text: "On Home, press " + (Launcher.isPackage ? "Install" : "Build") + " for each game."
                     color: Theme.faint
                     font.pixelSize: Theme.small
                     wrapMode: Text.WordWrap
@@ -91,11 +91,11 @@ Item {
 
             Card {
                 title: "Video"
-                note: welcome.locked ? "A game is running: close it to change these." : ""
+                note: welcome.locked ? "A game is running. Close it to change these." : "Auto works well on most PCs."
                 ToggleField {
                     enabled: !welcome.locked
                     label: "Full screen"
-                    help: "F11 or Alt+Enter switches in the game too."
+                    help: "Press F11 or Alt+Enter to switch in the game."
                     checked: GameSettings.fullscreen
                     onToggled: GameSettings.fullscreen = checked
                 }
@@ -136,12 +136,12 @@ Item {
             Card {
                 visible: Online.available
                 title: "Internet Ranking"
-                note: "Send your Time Attack times to OpenGP's Internet Ranking, and see everyone's on the Rankings "
-                      + "tab. Needs Discord and a Mario Card."
+                note: "OpenGP's optional online leaderboard for Time Attack. Anyone can view the Rankings tab. "
+                      + "Sending times needs Discord and a Mario Card (your save card)."
                 Text {
                     Layout.fillWidth: true
                     text: Online.state === 0 ? "Not signed in."
-                        : Online.state === 1 ? "Finish signing in in your browser."
+                        : Online.state === 1 ? "Check your browser to finish signing in."
                         : "Signed in as " + Online.name + "."
                     color: Theme.chalk
                     font.pixelSize: Theme.body
@@ -160,14 +160,15 @@ Item {
                     visible: Online.state === 2
                     enabled: !welcome.locked
                     label: "Send Time Attack times"
-                    help: "Automatically send Time Attack runs to the server."
+                    help: "Send your runs to the leaderboard automatically."
                     checked: GameSettings.sendTimes
                     onToggled: GameSettings.sendTimes = checked
                 }
                 Text {
                     Layout.fillWidth: true
                     Layout.topMargin: 4
-                    text: "You can sign in later, in Settings > Game."
+                    visible: Online.state !== 2
+                    text: "You can sign in later in Settings > Game."
                     color: Theme.faint
                     font.pixelSize: Theme.small
                     wrapMode: Text.WordWrap
@@ -180,7 +181,7 @@ Item {
             spacing: 16
             Text {
                 Layout.fillWidth: true
-                text: "Settings has all of these, and more."
+                text: "You can change all of this later, and find more options in Settings."
                 color: Theme.faint
                 font.pixelSize: Theme.body
                 elide: Text.ElideRight
@@ -216,6 +217,7 @@ Item {
             anchors.fill: parent
             anchors.margins: 20
             anchors.rightMargin: 12  // room for the scroll bar
+            anchors.bottomMargin: 12  // the disc images' last line, at the smallest window
             contentWidth: availableWidth
             clip: true
 
