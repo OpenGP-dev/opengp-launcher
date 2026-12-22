@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.3 (2026-12-22)
+
+With OpenGP 1.1.3: a welcome page for new players, and beta builds of OpenGP for those who turn
+them on.
 
 - **Welcome**: a new install opens with a welcome page: add each game's disc image (and see what
   the check of it found), choose the video settings (Full screen, Resolution, Aspect ratio, and
@@ -10,6 +13,9 @@
 - **Settings > Launcher > Beta builds** offers test builds of OpenGP as updates too, with fixes that
   haven't been checked on every computer yet. It's off unless you turn it on, and turning it off
   offers the way back to the normal release.
+- **Updates**: the prompt says in a paragraph of its own that each game needs **Update** pressed
+  after OpenGP restarts, as that part was easy to miss.
+- OpenGP (the `external/OpenGP` submodule) is updated to 1.1.3.
 
 ## 1.1.2 (2026-12-13)
 
