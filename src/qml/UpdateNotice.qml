@@ -30,15 +30,17 @@ Rectangle {
         }
     }
 
+    // The games' own paragraph: until each is built again, its button says
+    // Update, not Play.
     function confirmInstall() {
-        const what = Updater.goingBack ? "this beta" : "this version"
         confirm.ask((Updater.goingBack ? "Go back to " : "Update to ") + Updater.name + "?",
-                    (Updater.beta ? "This is a test build. Its fixes haven't been checked on every computer yet, and "
-                                    + "may not work. To go back, turn off Beta builds in Settings > Launcher.\n\n" : "")
-                    + "OpenGP downloads it (" + Updater.sizeMB + " MB), puts it in place of " + what
-                    + " and opens again. Your saves, settings and disc images stay as they are."
-                    + (Updater.rebuilds ? " Then choose Update on each game you installed, to build it for "
-                                          + (Updater.goingBack ? "that version." : "the new version.") : ""),
+                    (Updater.beta ? "This is a test build, so some things may not work on every PC. To go back to the "
+                                    + "normal release, turn off Beta builds in Settings > Launcher.\n\n" : "")
+                    + "OpenGP will download it (" + Updater.sizeMB + " MB), replace "
+                    + (Updater.goingBack ? "this beta" : "this version")
+                    + " and restart. Your saves, settings and disc images are kept."
+                    + (Updater.rebuilds ? "\n\nAfter the restart, press Update on each installed game before playing. "
+                                          + "Building each one takes a few minutes." : ""),
                     Updater.goingBack ? "Go back" : "Update", false, () => Updater.install())
     }
 
