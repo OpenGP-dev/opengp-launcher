@@ -394,6 +394,13 @@ Popup {
                         Toggle { checked: News.enabled; onToggled: News.enabled = checked }
                     }
                     SettingRow {
+                        label: "Beta builds"
+                        help: "Offer test builds of OpenGP too, with fixes that haven't been checked on every computer yet. "
+                              + "They may not work. Turn this off to go back to the normal release."
+                              + (News.enabled ? "" : " Turn on News to use this.")
+                        Toggle { enabled: News.enabled; checked: Updater.betas; onToggled: Updater.betas = checked }
+                    }
+                    SettingRow {
                         label: "Welcome page"
                         help: "The page OpenGP opens with the first time: disc images, video and the Internet Ranking."
                         PillButton {

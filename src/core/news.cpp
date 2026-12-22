@@ -28,10 +28,13 @@ std::string date_text(const toml::node_view<const toml::node>& node) {
   return ok ? s : std::string();
 }
 
-// "x.y.z", or with a "v" in front: three numbers and nothing else.
-bool parse_version(std::string_view text, std::array<int, 3>* version) {
+// "x.y.z", or a beta's "x.y.z.n" with n from 1, or either with a "v" in
+// front, and nothing else. A release's fourth number is 0.
+bool parse_version(std::string_view text, std::array<int, 4>* version) {
   if (text.starts_with('v')) text.remove_prefix(1);
+  version->fill(0);
   for (std::size_t i = 0; i < version->size(); ++i) {
+    if (i == 3 && text.empty()) return true;
     if (i > 0 && !text.starts_with('.')) return false;
     if (i > 0) text.remove_prefix(1);
     if (text.empty() || text[0] < '0' || text[0] > '9') return false;  // no sign, no space
@@ -39,7 +42,7 @@ bool parse_version(std::string_view text, std::array<int, 3>* version) {
     if (ec != std::errc()) return false;
     text.remove_prefix(static_cast<std::size_t>(end - text.data()));
   }
-  return text.empty();
+  return text.empty() && version->back() > 0;
 }
 
 }  // namespace
@@ -95,13 +98,19 @@ int unread_news(const std::vector<NewsItem>& items, const std::set<std::string>&
 }
 
 std::string release_version(const std::string& tag) {
-  std::array<int, 3> v{};
-  if (!parse_version(tag, &v)) return {};
+  std::array<int, 4> v{};
+  if (!parse_version(tag, &v) || v[3]) return {};
   return std::to_string(v[0]) + '.' + std::to_string(v[1]) + '.' + std::to_string(v[2]);
 }
 
+std::string beta_version(const std::string& tag) {
+  std::array<int, 4> v{};
+  if (!parse_version(tag, &v) || !v[3]) return {};
+  return std::to_string(v[0]) + '.' + std::to_string(v[1]) + '.' + std::to_string(v[2]) + '.' + std::to_string(v[3]);
+}
+
 bool newer_version(const std::string& a, const std::string& b) {
-  std::array<int, 3> va{}, vb{};
+  std::array<int, 4> va{}, vb{};
   return parse_version(a, &va) && parse_version(b, &vb) && va > vb;
 }
 

@@ -47,6 +47,10 @@ set(LAUNCHER_ONLINE_URL "https://api.opengp.officiallysp.net" CACHE STRING "Open
 # Empty for none.
 set(LAUNCHER_RELEASES_URL "https://api.github.com/repos/OpenGP-dev/opengp-launcher/releases/latest" CACHE STRING
     "The latest release (GitHub's API), for updates")
+# Beta builds, for players who turn them on: OpenGP's own pre-releases, whose
+# tags have four numbers (v1.1.2.1). Empty for none.
+set(LAUNCHER_BETAS_URL "https://api.github.com/repos/OpenGP-dev/OpenGP/releases?per_page=10" CACHE STRING
+    "OpenGP's releases (GitHub's API), for beta builds")
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Network)
 qt_standard_project_setup(REQUIRES 6.8)

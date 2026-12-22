@@ -58,8 +58,10 @@ std::string package_version(const std::string& name, const std::string& suffix) 
       name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0)
     return {};
   const std::string version = name.substr(prefix.size(), name.size() - prefix.size() - suffix.size());
-  // Three numbers: not "v1.0.2", which release_version would take.
-  return version[0] >= '0' && version[0] <= '9' ? release_version(version) : std::string();
+  // Numbers only: not "v1.0.2", which release_version would take.
+  if (version[0] < '0' || version[0] > '9') return {};
+  const std::string beta = beta_version(version);
+  return beta.empty() ? release_version(version) : beta;
 }
 
 bool is_update(const std::string& launcher, const std::string& opengp, const std::string& current_launcher,
@@ -70,6 +72,18 @@ bool is_update(const std::string& launcher, const std::string& opengp, const std
   const bool newer_opengp = !opengp.empty() && newer_version(opengp, current_opengp);
   const bool older = newer_version(current_launcher, launcher) || (!opengp.empty() && newer_version(current_opengp, opengp));
   return (newer_launcher || newer_opengp) && !older;
+}
+
+Offer choose_update(const std::string& launcher, const std::string& opengp, const std::string& beta, bool betas,
+                    const std::string& current_launcher, const std::string& current_opengp) {
+  const bool on_beta = !beta_version(current_opengp).empty();
+  const bool has_release = !release_version(opengp).empty();
+  const bool release = on_beta ? has_release && newer_version(opengp, current_opengp)
+                               : is_update(launcher, opengp, current_launcher, current_opengp);
+  // Newer than the release too, if there is one to offer.
+  if (betas && newer_version(beta, current_opengp) && !(release && newer_version(opengp, beta))) return Offer::Beta;
+  if (release) return Offer::Release;
+  return on_beta && !betas && has_release ? Offer::GoBack : Offer::None;
 }
 
 std::string sha256_digest(const std::string& digest) {
