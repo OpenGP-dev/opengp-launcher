@@ -3,6 +3,8 @@
 The launcher for [OpenGP](https://github.com/OpenGP-dev/OpenGP), the native PC port of Mario Kart
 Arcade GP 2 and GP 1. In one window:
 
+- **Welcome**: the first time it opens, one page with what to do first: add each game's disc image,
+  choose the video settings and sign in to the Internet Ranking. Settings > Launcher opens it again.
 - **Home**: each game with the next thing to do (add its disc image, install or build it, play it),
   and news from the OpenGP team
 - **Play** either game (GP 2 first; GP 1 when you have it), with one-off options: start in the test
@@ -94,7 +96,7 @@ OpenGP [--home DIR] [--user-dir DIR] [--game ID] [--play] [IMAGE...]
 OpenGP --version
 OpenGP --smoke-test                          load the interface and quit (fails on any QML warning)
 OpenGP --screenshot-ui FILE [--view VIEW]    a picture of the window, then quit
-                                             VIEW: home, play, saves, dx, settings/<page>
+                                             VIEW: home, play, saves, dx, welcome, settings/<page>
 ```
 
 Settings and saves are in `<home>/user/` (or `--user-dir`): the games' `settings.toml`,

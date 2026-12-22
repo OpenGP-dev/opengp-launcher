@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Welcome**: a new install opens with a welcome page: add each game's disc image (and see what
+  the check of it found), choose the video settings (Full screen, Resolution, Aspect ratio, and
+  Graphics API on Windows), and sign in to the Internet Ranking with Discord. **Get started** goes
+  to Home; **Settings > Launcher > Welcome page** opens it again. Players updating from an earlier
+  launcher don't see it by itself.
+
 ## 1.1.2 (2026-12-13)
 
 With OpenGP 1.1.2: signing in comes back to the launcher itself, and games started from Steam on

@@ -45,6 +45,7 @@ bool load_prefs(const std::string& path, Prefs* prefs, std::string* error) {
   parse_on_launch(t["launcher"]["on_launch"].value_or(std::string()), &p.on_launch);
   p.window_width = std::clamp(t["launcher"]["window_width"].value_or(p.window_width), 640, 16384);
   p.window_height = std::clamp(t["launcher"]["window_height"].value_or(p.window_height), 400, 16384);
+  p.welcomed = t["launcher"]["welcomed"].value_or(true);
   p.news = t["news"]["enabled"].value_or(p.news);
   p.news_url = t["news"]["url"].value_or(p.news_url);
   if (const toml::array* seen = t["news"]["seen"].as_array()) {
@@ -78,7 +79,8 @@ bool save_prefs(const std::string& path, const Prefs& prefs, std::string* error)
       {"launcher", toml::table{{"game", prefs.game},
                                {"on_launch", on_launch_name(prefs.on_launch)},
                                {"window_width", prefs.window_width},
-                               {"window_height", prefs.window_height}}},
+                               {"window_height", prefs.window_height},
+                               {"welcomed", prefs.welcomed}}},
       {"news", toml::table{{"enabled", prefs.news}, {"url", prefs.news_url}, {"seen", std::move(seen)}}},
   };
   toml::table checks;
