@@ -7,6 +7,9 @@
   Graphics API on Windows), and sign in to the Internet Ranking with Discord. **Get started** goes
   to Home; **Settings > Launcher > Welcome page** opens it again. Players updating from an earlier
   launcher don't see it by itself.
+- **Settings > Launcher > Beta builds** offers test builds of OpenGP as updates too, with fixes that
+  haven't been checked on every computer yet. It's off unless you turn it on, and turning it off
+  offers the way back to the normal release.
 
 ## 1.1.2 (2026-12-13)
 

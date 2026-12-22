@@ -9,7 +9,9 @@
 // <package>/update/ with the system's tar, makes sure its launcher runs, puts
 // its files in place of the old ones and opens the new launcher. Without a
 // package for this computer, or outside an installed package, Home offers
-// only the release's page.
+// only the release's page. With beta builds on, it looks at OpenGP's own
+// pre-releases too (LAUNCHER_BETAS_URL); core/update.h's choose_update says
+// which one is offered.
 #pragma once
 
 #include <QCryptographicHash>
@@ -17,7 +19,11 @@
 #include <QObject>
 #include <QtQmlIntegration>
 
+#include "core/update.h"
+
 class QFile;
+class QJsonDocument;
+class QJsonObject;
 class QJSEngine;
 class QNetworkReply;
 class QProcess;
@@ -29,10 +35,14 @@ class Updater : public QObject {
   Q_OBJECT
   QML_ELEMENT
   QML_SINGLETON
-  Q_PROPERTY(QString name READ name NOTIFY changed)  // the update: "OpenGP 1.0.2", "OpenGP Launcher 1.0.2", or "" for none
+  // The update: "OpenGP 1.0.2", "OpenGP 1.0.2.1 beta", "OpenGP Launcher 1.0.2", or "" for none.
+  Q_PROPERTY(QString name READ name NOTIFY changed)
   Q_PROPERTY(QString page READ page NOTIFY changed)  // its release page
   Q_PROPERTY(bool canInstall READ canInstall NOTIFY changed)  // else Home offers only its page
-  Q_PROPERTY(bool rebuilds READ rebuilds NOTIFY changed)      // a newer OpenGP: the games are built again afterwards
+  Q_PROPERTY(bool rebuilds READ rebuilds NOTIFY changed)      // another OpenGP: the games are built again afterwards
+  Q_PROPERTY(bool beta READ beta NOTIFY changed)              // the update is a beta build
+  Q_PROPERTY(bool goingBack READ goingBack NOTIFY changed)    // the update is a beta's way back to the latest release
+  Q_PROPERTY(bool betas READ betas WRITE setBetas NOTIFY betasChanged)  // offer beta builds
   Q_PROPERTY(int sizeMB READ sizeMB NOTIFY changed)           // the download
   Q_PROPERTY(int state READ state NOTIFY changed)
   Q_PROPERTY(double progress READ progress NOTIFY changed)    // of the download, 0 to 1
@@ -49,14 +59,18 @@ class Updater : public QObject {
   static Updater* instance() { return instance_; }
 
   QString name() const;
-  QString page() const { return name().isEmpty() ? QString() : page_; }
+  QString page() const { return name().isEmpty() ? QString() : offered_.page; }
   bool canInstall() const;
   bool rebuilds() const;
-  int sizeMB() const { return static_cast<int>((size_ + 999999) / 1000000); }
+  bool beta() const { return offer_ == Offer::Beta; }
+  bool goingBack() const { return offer_ == Offer::GoBack; }
+  bool betas() const;
+  void setBetas(bool betas);
+  int sizeMB() const { return static_cast<int>((offered_.size + 999999) / 1000000); }
   int state() const { return state_; }
   double progress() const { return progress_; }
 
-  // Looks at the latest release again (News does, with the news).
+  // Looks at the releases again (News does, with the news).
   void check();
   Q_INVOKABLE void install();
   Q_INVOKABLE void cancel();
@@ -66,8 +80,22 @@ class Updater : public QObject {
 
  signals:
   void changed();
+  void betasChanged();
 
  private:
+  // A release on GitHub: its versions, page and package for this computer.
+  struct Release {
+    QString launcher, opengp;  // a beta's release doesn't say its launcher's
+    QString page, asset_name, asset_url, sha256;
+    qint64 size = 0;
+  };
+
+  void fetch(const QUrl& url, void (Updater::*read)(const QJsonDocument& answer, bool local));
+  void read_latest(const QJsonDocument& answer, bool local);
+  void read_betas(const QJsonDocument& answer, bool local);
+  static bool read_release(const QJsonObject& json, bool beta, bool local, Release* release);
+  void choose();
+  void idle();
   void finish_download();
   bool take(const QByteArray& data);  // a part of the download: false if it can't be
   void unpack();
@@ -81,9 +109,10 @@ class Updater : public QObject {
   QNetworkAccessManager network_;
   QString program_;            // the launcher's, as it was when it started
   bool self_in_home_ = false;  // the launcher is the package's own (not --home elsewhere)
-  // The latest release: its versions, page and package for this computer.
-  QString launcher_version_, opengp_version_, page_, asset_name_, asset_url_, sha256_;
-  qint64 size_ = 0;
+  // The latest release and the newest beta, as GitHub last had them, and the
+  // one offered, which stays while it is downloaded and installed.
+  Release latest_, newest_beta_, offered_;
+  Offer offer_ = Offer::None;
   State state_ = Idle;
   double progress_ = 0;
   QNetworkReply* reply_ = nullptr;

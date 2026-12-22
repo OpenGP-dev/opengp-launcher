@@ -39,8 +39,14 @@ int unread_news(const std::vector<NewsItem>& items, const std::set<std::string>&
 // not three numbers (a prerelease's "1.1.0-rc1" is not).
 std::string release_version(const std::string& tag);
 
+// The same for a beta build of a release, whose tag has a fourth number, from
+// 1: "1.0.2.1" from "v1.0.2.1". Empty for any other tag, a release's included.
+std::string beta_version(const std::string& tag);
+
 // Whether version `a` is later than `b`, number by number (1.0.10 is later
-// than 1.0.9); false if either is not a version as release_version reads it.
+// than 1.0.9, and a beta than the release it is of: 1.0.2, 1.0.2.1, 1.0.2.2,
+// 1.0.3); false if either is not a version as release_version or
+// beta_version reads it.
 bool newer_version(const std::string& a, const std::string& b);
 
 }  // namespace launcher

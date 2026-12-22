@@ -37,6 +37,7 @@ struct Prefs {
   bool news = true;                      // fetch the news feed
   std::string news_url;                  // instead of the built-in one (testing)
   std::set<std::string> news_seen;       // news items the player has seen
+  bool betas = false;                    // offer beta builds as updates too
   std::map<std::string, ImageCheck> image_checks;  // by game ID
 
   bool operator==(const Prefs&) const = default;

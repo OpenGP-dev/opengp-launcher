@@ -20,7 +20,7 @@ const char* package_suffix();
 
 // The OpenGP version in a package's name: "1.0.2" from
 // "OpenGP-1.0.2-windows-x64.zip" (with `suffix` that of the package for this
-// computer), or "" for any other name.
+// computer), "1.0.2.1" from a beta's, or "" for any other name.
 std::string package_version(const std::string& name, const std::string& suffix = package_suffix());
 
 // Whether a release is an update: its launcher or its OpenGP is newer than
@@ -29,6 +29,19 @@ std::string package_version(const std::string& name, const std::string& suffix =
 // other version that isn't one (release_version) is no update.
 bool is_update(const std::string& launcher, const std::string& opengp, const std::string& current_launcher,
                const std::string& current_opengp);
+
+// What to offer the player: the latest release, the newest beta build, or a
+// beta's way back to the latest release, which is older than it.
+enum class Offer { None, Release, Beta, GoBack };
+
+// `launcher` and `opengp` are the latest release's versions, as for
+// is_update, and `beta` is the newest beta's OpenGP; each is "" if it isn't
+// known. The newest OpenGP is offered, a beta only with `betas` on. A package
+// that is itself a beta is offered the first release after it either way and,
+// with `betas` off, the latest one there is. (Its launcher may be one no
+// release has yet, so for a beta only OpenGP's versions count.)
+Offer choose_update(const std::string& launcher, const std::string& opengp, const std::string& beta, bool betas,
+                    const std::string& current_launcher, const std::string& current_opengp);
 
 // The SHA-256 in a file's digest on GitHub ("sha256:" and 64 hex digits), in
 // lower case, or "" if it is not one.

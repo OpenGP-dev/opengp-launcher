@@ -48,6 +48,7 @@ bool load_prefs(const std::string& path, Prefs* prefs, std::string* error) {
   p.welcomed = t["launcher"]["welcomed"].value_or(true);
   p.news = t["news"]["enabled"].value_or(p.news);
   p.news_url = t["news"]["url"].value_or(p.news_url);
+  p.betas = t["updates"]["betas"].value_or(p.betas);
   if (const toml::array* seen = t["news"]["seen"].as_array()) {
     p.news_seen.clear();
     for (const toml::node& n : *seen)
@@ -82,6 +83,7 @@ bool save_prefs(const std::string& path, const Prefs& prefs, std::string* error)
                                {"window_height", prefs.window_height},
                                {"welcomed", prefs.welcomed}}},
       {"news", toml::table{{"enabled", prefs.news}, {"url", prefs.news_url}, {"seen", std::move(seen)}}},
+      {"updates", toml::table{{"betas", prefs.betas}}},
   };
   toml::table checks;
   for (const auto& [id, c] : prefs.image_checks)

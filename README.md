@@ -56,6 +56,7 @@ Options:
 | `LAUNCHER_DEV_HOME` | the OpenGP folder a development build looks after (default: `OPENGP_SOURCE_DIR`; empty for a release) |
 | `LAUNCHER_NEWS_URL` | the news feed (`news.toml`); empty for none |
 | `LAUNCHER_RELEASES_URL` | the latest release, for updates (default: GitHub's API for OpenGP-dev/opengp-launcher, `.../releases/latest`); empty for none |
+| `LAUNCHER_BETAS_URL` | OpenGP's releases, for beta builds (default: GitHub's API for OpenGP-dev/OpenGP, `.../releases?per_page=10`); empty for none |
 
 OpenGP's package workflow builds the launcher for each installer package, from the OpenGP release it
 packages, and installs it into the package folder. `OpenGP` (`OpenGP.exe`, `OpenGP.app`) goes at the
@@ -143,6 +144,11 @@ Besides what is above:
   fails puts back the ones before it (`update.cpp`). Without a package for this computer, or for a
   launcher outside its package, the notice's button opens the release page. Turning the news off
   turns this off too.
+- Beta builds: with **Settings > Launcher > Beta builds** on, updates also come from OpenGP's own
+  pre-releases with a fourth number in their tag (`v1.1.2.1`, a beta of 1.1.2). The newest OpenGP is
+  offered, so a beta gives way to the next normal release, whether the setting is on or off. Turned
+  off on a beta, it offers the way back to the latest normal release (`choose_update` in
+  `update.cpp`). A beta's launcher needs this too (1.1.2's compares only three numbers).
 
 ## Licence
 

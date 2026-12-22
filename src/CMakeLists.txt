@@ -88,6 +88,7 @@ target_compile_definitions(opengp_launcher PRIVATE
   LAUNCHER_NEWS_URL="${LAUNCHER_NEWS_URL}"
   LAUNCHER_ONLINE_URL="${LAUNCHER_ONLINE_URL}"
   LAUNCHER_RELEASES_URL="${LAUNCHER_RELEASES_URL}"
+  LAUNCHER_BETAS_URL="${LAUNCHER_BETAS_URL}"
   # The CMake and Ninja this was built with, to build the games of a source tree.
   LAUNCHER_CMAKE="${CMAKE_COMMAND}"
   LAUNCHER_MAKE_PROGRAM="${CMAKE_MAKE_PROGRAM}")

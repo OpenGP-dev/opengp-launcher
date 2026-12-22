@@ -150,6 +150,7 @@ TEST_CASE("the launcher's settings are kept") {
   prefs.news = false;
   prefs.news_url = "file:///news.toml";
   prefs.news_seen = {"a", "b"};
+  prefs.betas = true;
   prefs.image_checks["GGPE02"] = {"/games/gp2.iso", 503316480, 1234567890123, "good", "GP 2 [Feb 7 2007]", ""};
   REQUIRE(save_prefs(path, prefs, &error));
   Prefs back;
@@ -176,6 +177,22 @@ TEST_CASE("the welcome page is for a new install") {
   Prefs back;
   REQUIRE(load_prefs(path, &back, &error));
   CHECK_FALSE(back.welcomed);
+}
+
+TEST_CASE("beta builds are offered only to players who turned them on") {
+  TempDir dir("opengp_launcher_betas");
+  const std::string path = utf8(dir.path / "launcher.toml");
+  std::string error;
+  Prefs prefs;
+  REQUIRE(load_prefs(path, &prefs, &error));  // a new install
+  CHECK_FALSE(prefs.betas);
+  // A launcher.toml from before the setting, or with something else there.
+  for (const char* text : {"[launcher]\ngame = \"GGPE02\"\n", "[updates]\n", "[updates]\nbetas = \"yes\"\n"}) {
+    write(dir.path / "launcher.toml", text);
+    Prefs older;
+    REQUIRE(load_prefs(path, &older, &error));
+    CHECK_MESSAGE(!older.betas, text);
+  }
 }
 
 TEST_CASE("news items are read, checked and ordered") {
@@ -252,6 +269,21 @@ TEST_CASE("a release's version is read from its tag and compared by number") {
   CHECK_FALSE(newer_version("1.0.2", ""));
 }
 
+TEST_CASE("a beta's version has a fourth number, and is between its release and the next") {
+  CHECK(beta_version("v1.0.2.1") == "1.0.2.1");
+  CHECK(beta_version("1.0.2.10") == "1.0.2.10");
+  CHECK(beta_version("v01.0.2.03") == "1.0.2.3");
+  for (const char* tag : {"", "v", "1.0.2", "v1.0.2", "1.0.2.0", "1.0.2.", "1.0.2.1.1", "1.0.2.-1", "1.0.2.x", "1.0.2-1",
+                          "1.0.2.1 ", "1.0.2.1-rc1", "1.0.2.99999999999"})
+    CHECK_MESSAGE(beta_version(tag).empty(), tag);
+  // In order: each is later than all before it, and none than itself or one after.
+  const std::vector<std::string> order = {"1.0.2", "1.0.2.1", "1.0.2.2", "1.0.2.10", "1.0.3", "1.0.3.1", "1.1.0"};
+  for (std::size_t a = 0; a < order.size(); ++a)
+    for (std::size_t b = 0; b < order.size(); ++b)
+      CHECK_MESSAGE(newer_version(order[a], order[b]) == (a > b), order[a] << " and " << order[b]);
+  CHECK_FALSE(newer_version("1.0.2.0", "1.0.1"));
+}
+
 TEST_CASE("a release is an update when its launcher or its OpenGP is newer, with this computer's package") {
   const std::string suffix = package_suffix();
   CHECK(package_version("OpenGP-1.0.2" + suffix) == "1.0.2");
@@ -274,12 +306,65 @@ TEST_CASE("a release is an update when its launcher or its OpenGP is newer, with
   CHECK_FALSE(is_update("", "1.0.2", "1.0.1", "1.0.1"));
   CHECK_FALSE(is_update("1.0.2", "1.0.2", "1.0.1", ""));  // no OpenGP version to compare
 
+  // A beta's package. A version that isn't one still isn't.
+  CHECK(package_version("OpenGP-1.0.2.1-windows-x64.zip", "-windows-x64.zip") == "1.0.2.1");
+  for (const std::string name : {"OpenGP-1.0.2.0-windows-x64.zip", "OpenGP-1.0.2.1.1-windows-x64.zip",
+                                 "OpenGP-v1.0.2.1-windows-x64.zip", "OpenGP-1.0.2.1-linux-x64.tar.gz"})
+    CHECK_MESSAGE(package_version(name, "-windows-x64.zip").empty(), name);
+
   const std::string hex = "5b6755b72f1efb6d2b6b3adcc739e191087715f53ef37d20efbb12708c5f1908";
   CHECK(sha256_digest("sha256:" + hex) == hex);
   CHECK(sha256_digest("sha256:5B6755B72F1EFB6D2B6B3ADCC739E191087715F53EF37D20EFBB12708C5F1908") == hex);
   for (const std::string digest : {std::string(), hex, "sha1:" + hex, "sha256:" + hex.substr(1), "sha256:" + hex + "0",
                                    "sha256:" + hex.substr(1) + "g", "SHA256:" + hex})
     CHECK_MESSAGE(sha256_digest(digest).empty(), digest);
+}
+
+TEST_CASE("without beta builds, a release is offered exactly when it is an update") {
+  // Whatever is known of betas: nothing else changes for a normal player.
+  const std::vector<std::string> versions = {"", "1.0.1", "1.0.2", "1.0.3", "1.0.x"};
+  for (const std::string& launcher : versions)
+    for (const std::string& opengp : versions)
+      for (const std::string& current_launcher : versions)
+        for (const std::string& current : versions)
+          for (const std::string beta : {"", "1.0.2.1", "9.0.0.1"})
+            CHECK((choose_update(launcher, opengp, beta, false, current_launcher, current) ==
+                   (is_update(launcher, opengp, current_launcher, current) ? Offer::Release : Offer::None)));
+}
+
+TEST_CASE("the newest OpenGP is offered, a beta only to players who turned them on, who can go back") {
+  // A normal package. The release, the newest beta, and what is offered with betas on.
+  auto on = [](const char* release, const char* beta, const char* current) {
+    return choose_update(release, release, beta, true, "1.1.2", current);
+  };
+  CHECK((on("1.1.2", "1.1.2.1", "1.1.2") == Offer::Beta));
+  CHECK((on("1.1.2", "", "1.1.2") == Offer::None));         // no beta, or not heard from
+  CHECK((on("1.1.2", "1.1.1.4", "1.1.2") == Offer::None));  // a beta from before this release
+  CHECK((on("1.1.3", "1.1.2.1", "1.1.2") == Offer::Release));
+  CHECK((on("1.1.3", "1.1.3.1", "1.1.2") == Offer::Beta));
+  CHECK((on("", "1.1.2.1", "1.1.2") == Offer::Beta));  // the latest release not heard from
+  CHECK((on("1.1.2", "1.1.2.1", "") == Offer::None));
+  // Only the launcher is newer in the release, or this computer has no package in it: the beta's OpenGP is newer.
+  CHECK((choose_update("1.1.3", "1.1.2", "1.1.2.1", true, "1.1.2", "1.1.2") == Offer::Beta));
+  CHECK((choose_update("1.1.3", "", "1.1.2.1", true, "1.1.2", "1.1.2") == Offer::Beta));
+  CHECK((choose_update("1.1.3", "1.1.2", "", true, "1.1.2", "1.1.2") == Offer::Release));
+
+  // A package that is a beta: the next one with betas on, the next release either way.
+  for (const bool betas : {true, false}) {
+    CHECK((choose_update("1.1.3", "1.1.3", "1.1.2.2", betas, "1.1.2", "1.1.2.1") == Offer::Release));
+    // Its launcher may be newer than the release's: the release still comes after it.
+    CHECK((choose_update("1.1.3", "1.1.3", "", betas, "1.1.4", "1.1.2.1") == Offer::Release));
+    // Nothing heard from GitHub, or no package for this computer.
+    CHECK((choose_update("", "", "", betas, "1.1.2", "1.1.2.1") == Offer::None));
+    CHECK((choose_update("1.1.3", "", "", betas, "1.1.2", "1.1.2.1") == Offer::None));
+  }
+  CHECK((on("1.1.2", "1.1.2.2", "1.1.2.1") == Offer::Beta));
+  CHECK((on("1.1.2", "1.1.2.1", "1.1.2.1") == Offer::None));  // the newest there is
+  CHECK((on("1.1.3", "1.1.3.1", "1.1.2.1") == Offer::Beta));
+  // With betas off, the way back, whatever newer beta was heard of before.
+  for (const char* beta : {"", "1.1.2.1", "1.1.2.2"})
+    CHECK((choose_update("1.1.2", "1.1.2", beta, false, "1.1.2", "1.1.2.1") == Offer::GoBack));
+  CHECK((choose_update("1.1.2", "1.1.2", "", false, "1.1.4", "1.1.2.1") == Offer::GoBack));  // an older launcher too
 }
 
 TEST_CASE("an update takes the old package's place, and leaves the player's files alone") {

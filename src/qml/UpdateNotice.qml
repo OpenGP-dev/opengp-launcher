@@ -26,8 +26,26 @@ Rectangle {
             return Updater.name + (Launcher.buildingId.length > 0 ? " installs when the build ends."
                                                                   : " installs when the game closes.")
         case Updater.Installing: return "Installing " + Updater.name
-        default: return Updater.name + " is out."
+        default: return Updater.goingBack ? "Go back to " + Updater.name + "?" : Updater.name + " is out."
         }
+    }
+
+    function confirmInstall() {
+        const what = Updater.goingBack ? "this beta" : "this version"
+        confirm.ask((Updater.goingBack ? "Go back to " : "Update to ") + Updater.name + "?",
+                    (Updater.beta ? "This is a test build. Its fixes haven't been checked on every computer yet, and "
+                                    + "may not work. To go back, turn off Beta builds in Settings > Launcher.\n\n" : "")
+                    + "OpenGP downloads it (" + Updater.sizeMB + " MB), puts it in place of " + what
+                    + " and opens again. Your saves, settings and disc images stay as they are."
+                    + (Updater.rebuilds ? " Then choose Update on each game you installed, to build it for "
+                                          + (Updater.goingBack ? "that version." : "the new version.") : ""),
+                    Updater.goingBack ? "Go back" : "Update", false, () => Updater.install())
+    }
+
+    // Asked for again: a notice closed before shows again.
+    Connections {
+        target: Updater
+        function onBetasChanged() { root.dismissed = "" }
     }
 
     RowLayout {
@@ -46,13 +64,8 @@ Rectangle {
         PillButton {
             visible: !root.busy && Updater.canInstall
             kind: "primary"
-            text: "Update"
-            onClicked: confirm.ask("Update to " + Updater.name + "?",
-                                   "OpenGP downloads it (" + Updater.sizeMB + " MB), puts it in place of this version "
-                                   + "and opens again. Your saves, settings and disc images stay as they are."
-                                   + (Updater.rebuilds ? " Then choose Update on each game you installed, to build it "
-                                                         + "for the new version." : ""),
-                                   "Update", false, () => Updater.install())
+            text: Updater.goingBack ? "Go back" : "Update"
+            onClicked: root.confirmInstall()
         }
         PillButton {
             visible: !root.busy
