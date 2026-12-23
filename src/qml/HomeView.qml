@@ -19,11 +19,28 @@ Item {
         anchors.bottomMargin: 24
         spacing: 24
 
-        Text {
-            text: "OpenGP"
-            color: Theme.chalk
-            font.pixelSize: Theme.display + 6
-            font.weight: Font.ExtraBold
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            RowLayout {
+                spacing: 14
+                Text {
+                    text: "OpenGP"
+                    color: Theme.chalk
+                    font.pixelSize: Theme.display + 6
+                    font.weight: Font.ExtraBold
+                }
+                BetaBadge { size: Theme.lead }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: Launcher.beta
+                text: "You're using OpenGP " + Launcher.openGPVersion + ", a test build: some things may not work."
+                      + (Updater.betas ? " To go back to the normal release, turn off Beta builds in Settings > Launcher." : "")
+                wrapMode: Text.WordWrap
+                color: Theme.dim
+                font.pixelSize: Theme.body
+            }
         }
 
         RowLayout {

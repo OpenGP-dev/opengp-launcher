@@ -56,6 +56,7 @@ qt_add_qml_module(opengp_launcher
     qml/Toast.qml
     qml/UpdateNotice.qml
     qml/PillButton.qml
+    qml/BetaBadge.qml
     qml/Toggle.qml
     qml/Choice.qml
     qml/ValueSlider.qml

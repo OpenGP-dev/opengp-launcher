@@ -43,7 +43,8 @@ class Launcher : public QObject {
   // Files in the ISO folder that are not usable images, and why.
   Q_PROPERTY(QStringList skippedImages READ skippedImages NOTIFY checkingChanged)
   Q_PROPERTY(QString launcherVersion READ launcherVersion CONSTANT)
-  Q_PROPERTY(QString openGPVersion READ openGPVersion CONSTANT)
+  Q_PROPERTY(QString openGPVersion READ openGPVersion CONSTANT)  // a beta's says so: "1.0.2.1 beta"
+  Q_PROPERTY(bool beta READ beta CONSTANT)                       // this OpenGP is a beta build
   Q_PROPERTY(bool checking READ checking NOTIFY checkingChanged)
   Q_PROPERTY(QString buildingId READ buildingId NOTIFY buildingChanged)
   Q_PROPERTY(QString progressText READ progressText NOTIFY progressChanged)
@@ -92,6 +93,7 @@ class Launcher : public QObject {
   QStringList skippedImages() const { return skipped_images_; }
   QString launcherVersion() const;
   QString openGPVersion() const;
+  bool beta() const;
   bool checking() const { return checking_; }
   QString buildingId() const { return building_id_; }
   QString progressText() const { return progress_text_; }

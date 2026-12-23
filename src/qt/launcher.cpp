@@ -20,6 +20,7 @@
 
 #include "core/game_end.h"
 #include "core/game_process.h"
+#include "core/news.h"
 #include "core/source_build.h"
 #include "core/user_data.h"
 #include "qt/art_maker.h"
@@ -27,6 +28,11 @@
 namespace launcher {
 
 namespace {
+
+// The OpenGP here: the package's, or the source tree's.
+std::string opengp_version(const Home& home) {
+  return home.package && !home.pkg.version.empty() ? home.pkg.version : OPENGP_VERSION;
+}
 
 QString qs(const std::string& s) { return QString::fromStdString(s); }
 QString qs(const fs::path& p) { return QString::fromStdString(utf8(p)); }
@@ -157,8 +163,9 @@ QString Launcher::currentId() const { return games_.rowCount() ? games_.at(curre
 QString Launcher::homePath() const { return QDir::toNativeSeparators(qs(home_.dir)); }
 QString Launcher::userPath() const { return QDir::toNativeSeparators(qs(home_.user_dir)); }
 QString Launcher::launcherVersion() const { return QStringLiteral(LAUNCHER_VERSION); }
+bool Launcher::beta() const { return !beta_version(opengp_version(home_)).empty(); }
 QString Launcher::openGPVersion() const {
-  return home_.package && !home_.pkg.version.empty() ? qs(home_.pkg.version) : QStringLiteral(OPENGP_VERSION);
+  return qs(opengp_version(home_)) + (beta() ? QStringLiteral(" beta") : QString());
 }
 
 void Launcher::setOnLaunch(int value) {

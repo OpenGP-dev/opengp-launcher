@@ -22,14 +22,19 @@ Rectangle {
         anchors.fill: parent
         anchors.topMargin: 22
         anchors.bottomMargin: 18
-        spacing: 18
+        spacing: rail.height < 700 ? 9 : 18  // all of it fits in the smallest window
 
-        Text {
+        ColumnLayout {
             Layout.alignment: Qt.AlignHCenter
-            text: "OpenGP"
-            color: Theme.chalk
-            font.pixelSize: Theme.lead
-            font.weight: Font.ExtraBold
+            spacing: 2
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: "OpenGP"
+                color: Theme.chalk
+                font.pixelSize: Theme.lead
+                font.weight: Font.ExtraBold
+            }
+            BetaBadge { Layout.alignment: Qt.AlignHCenter }
         }
 
         Item {

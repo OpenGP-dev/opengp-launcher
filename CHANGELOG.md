@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- On a beta build of OpenGP, the launcher says so: a **BETA** badge on every page, a line on Home, and
+  the version in the window's title.
+- The side bar's Settings button no longer runs off the bottom of the smallest window.
+
 ## 1.1.3 (2026-12-22)
 
 With OpenGP 1.1.3: a welcome page for new players, and beta builds of OpenGP for those who turn

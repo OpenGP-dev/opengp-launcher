@@ -22,7 +22,8 @@ ApplicationWindow {
     visible: true
     minimumWidth: 1000
     minimumHeight: 640
-    title: dx ? "OpenGP: Mario Kart Arcade GP DX" : !home && game.title ? "OpenGP: " + game.title : "OpenGP"
+    readonly property string appName: Launcher.beta ? "OpenGP " + Launcher.openGPVersion : "OpenGP"
+    title: dx ? appName + ": Mario Kart Arcade GP DX" : !home && game.title ? appName + ": " + game.title : appName
     color: Theme.asphalt
     font.family: Theme.family
 
